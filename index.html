@@ -160,7 +160,7 @@
             </p>
             <div class="honesty-box">
               <div class="honesty-title">Built with false-positive guardrails</div>
-              <p>We only flag missing <code>_gcl_aw</code> when an active <code>AW-*</code> tag is present, ignore benign submit-time JS handlers we can verify, and require 2&times; Chromium confirmation before sending a single alert.</p>
+              <p>We only flag missing <code>_gcl_aw</code> (or Meta <code>_fbc</code>) when an active <code>AW-*</code> or Meta Pixel tag is present, ignore benign submit-time JS handlers we can verify, and require 2&times; Chromium confirmation before sending a single alert.</p>
             </div>
           </div>
 
@@ -204,7 +204,7 @@
               <span class="bug-num">06</span>
               <div>
                 <h3>Load-time fake conversions &amp; booking iframe drops</h3>
-                <p>Catches GA4 <code>generate_lead</code> firing on initial page load before any submit, and inline Calendly/booking embeds that drop every UTM and <code>gclid</code> (we even see literal <code>embed_domain=yourdomain.com</code>).</p>
+                <p>Catches GA4 <code>generate_lead</code> and Meta Pixel <code>Lead</code>/<code>Purchase</code> events firing on initial page load before any submit, and inline Calendly/booking embeds that drop every UTM and <code>gclid</code> (we even see literal <code>embed_domain=yourdomain.com</code>).</p>
               </div>
             </li>
           </ol>
@@ -501,6 +501,7 @@ function resolveLoc(base, loc) {
           <p>
             No demo call required. Drop your email and the landing pages you send Google Ads traffic to. I'll run them through headless Chromium with synthetic <code>?gclid=</code> clicks and email you back whatever breaks (or tell you cleanly if all 10 pass).
           </p>
+          <p>Running Meta Ads, LinkedIn, Bing, or TikTok too? Mention it with your URLs — every audit automatically checks Meta Pixel (<code>fbevents.js</code>, duplicate/premature <code>Lead</code> &amp; <code>Purchase</code>) and can also test <code>fbclid</code>/<code>_fbc</code>, <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
           <div class="audit-alt">
             <span>Prefer email directly?</span>
             <div class="audit-alt-btns">
