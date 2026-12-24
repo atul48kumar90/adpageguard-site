@@ -1,0 +1,270 @@
+(function () {
+  var TRACES = {
+    redirect: {
+      sev: 'CRITICAL · CONFIRMED',
+      sevClass: 'sev-crit',
+      url: 'acme-saas.example/request-demo',
+      tags: ['AW-999000111', 'GTM-DEMO123'],
+      clean: [
+        ['200', 'Final page rendered cleanly'],
+        ['OK', 'GTM & Google Ads loaded'],
+        ['G111', 'Consent updated on accept'],
+      ],
+      paid: [
+        ['301', 'Apex -> www. stripped query string'],
+        ['MISS', '_gcl_aw cookie never written'],
+        ['0/6', 'UTMs lost before tags fired'],
+      ],
+      logs: [
+        ['HOP 1', '301 https://acme-saas.example/request-demo?utm_source=cpc&gclid=Cj0KC...'],
+        ['LOC', 'https://www.acme-saas.example/request-demo/  (query string dropped)'],
+        ['CHECK', 'Retry 2/2 reproduced identically · Proof PNG saved'],
+      ],
+      impact: 'Every click routed through the non-canonical host drops its gclid before GTM initializes. Your ad platform thinks those demos came from direct traffic and under-bids your best keywords.',
+    },
+    hubspot: {
+      sev: 'CRITICAL · CONFIRMED',
+      sevClass: 'sev-crit',
+      url: 'northstar-crm.example/book-a-demo',
+      tags: ['AW-777222111', 'HubSpot v4'],
+      clean: [
+        ['200', 'Landing page shell returned OK'],
+        ['OK', 'Nav, hero & footer visible'],
+        ['PING', 'Uptime monitor reports UP'],
+      ],
+      paid: [
+        ['404', 'forms.hsforms.com/embed/v4/render-definition/ssr/...'],
+        ['0', 'Demo form fields rendered on page'],
+        ['100%', 'Paid visitors bounce with no way to submit'],
+      ],
+      logs: [
+        ['GET', 'https://forms.hsforms.com/embed/v4/render-definition/ssr/5500111/abc-123...'],
+        ['RESP', 'HTTP 404 Form not found · container empty'],
+        ['CHECK', 'Retry 2/2 reproduced identically · Proof PNG saved'],
+      ],
+      impact: 'The page itself returns HTTP 200 so uptime alerts stay green, while every single paid visitor lands on an empty box where your demo form used to live.',
+    },
+    gclid: {
+      sev: 'CRITICAL · CONFIRMED',
+      sevClass: 'sev-crit',
+      url: 'acme-saas.example/contact-sales',
+      tags: ['AW-999000111', 'Marketo'],
+      clean: [
+        ['200', 'Visible demo form rendered'],
+        ['OK', 'All 5 utm_*__c hidden inputs filled'],
+        ['OK', '_gcl_aw cookie set on landing'],
+      ],
+      paid: [
+        ['""', 'Hidden input GCLID__c stayed empty'],
+        ['0', 'Inline or GTM handlers writing GCLID__c'],
+        ['DROP', 'Offline conversion upload lacks click ID'],
+      ],
+      logs: [
+        ['DOM', 'input[name="UTM_Source__c"].value === "apg_audit"'],
+        ['DOM', 'input[name="GCLID__c"].value === ""  (expected Cj0KCQjw...)'],
+        ['CHECK', 'Retry 2/2 reproduced identically · 0 submit listeners found'],
+      ],
+      impact: 'Forms submit normally and UTMs look fine inside your CRM — so nobody notices that Google Ads offline conversions are missing every single click ID from this page.',
+    },
+    consent: {
+      sev: 'CRITICAL · CONFIRMED',
+      sevClass: 'sev-crit',
+      url: 'beacon-agency.example/en-gb/demo',
+      tags: ['AW-444555666', 'OneTrust', 'EU/UK'],
+      clean: [
+        ['200', 'CMP banner rendered and clickable'],
+        ['CLICK', 'Clicked "Accept All" button'],
+        ['EXP', 'Expected gcs=G111 (all granted)'],
+      ],
+      paid: [
+        ['G100', 'gcs remained G100 after Accept All'],
+        ['DENY', 'ad_user_data & ad_personalization blocked'],
+        ['-60%', 'Observed conversion signal collapse'],
+      ],
+      logs: [
+        ['PRE', 'collect?tid=AW-444555666&gcs=G100&gcd=13p3p3p3p5l1'],
+        ['POST', 'collect?tid=AW-444555666&gcs=G100&gcd=13p3p3p3p5l1 (unchanged!)'],
+        ['CHECK', 'Retry 2/2 reproduced post-click · Proof PNG saved'],
+      ],
+      impact: 'After a CMP script or GTM sequencing change, consenting visitors stay flagged as denied. Reported conversions plummet and Smart Bidding enters a prolonged under-delivery loop.',
+    },
+    csp: {
+      sev: 'HIGH · CONFIRMED',
+      sevClass: 'sev-high',
+      url: 'northstar-crm.example/contact',
+      tags: ['AW-777222111', 'GA4', 'Strict CSP'],
+      clean: [
+        ['200', 'Contact page rendered cleanly'],
+        ['OK', 'GTM-DEMO123 fetched successfully'],
+        ['OK', 'No user interaction performed yet'],
+      ],
+      paid: [
+        ['CSP', 'googleadservices.com/pagead/conversion/ blocked'],
+        ['0', 'Working fallback beacon detected'],
+        ['FAKE', 'GA4 generate_lead fired on initial load'],
+      ],
+      logs: [
+        ['BLOCK', 'Refused to load https://www.googleadservices.com/pagead/conversion/777222111/'],
+        ['PIXEL', 'PRE analytics.google.com/g/collect?en=generate_lead (0 submits!)'],
+        ['CHECK', 'Retry 2/2 reproduced identically · Proof PNG saved'],
+      ],
+      impact: 'Strict security headers block real Google Ads beacons while a misconfigured GTM trigger fires generate_lead on every visit — poisoning bidding with fake conversions.',
+    },
+  };
+
+  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+  var panel = document.getElementById('trace-panel');
+  var elSev = document.getElementById('trace-sev');
+  var elUrl = document.getElementById('trace-url');
+  var elTags = document.getElementById('trace-tags');
+  var elClean = document.getElementById('trace-clean');
+  var elPaid = document.getElementById('trace-paid');
+  var elLog = document.getElementById('trace-log');
+  var elImpact = document.getElementById('trace-impact');
+
+  function setListItems(el, items, pillClass) {
+    el.textContent = '';
+    items.forEach(function (pair) {
+      var li = document.createElement('li');
+      var badge = document.createElement('span');
+      badge.className = pillClass;
+      badge.textContent = pair[0];
+      li.appendChild(badge);
+      li.appendChild(document.createTextNode(pair[1]));
+      el.appendChild(li);
+    });
+  }
+
+  function renderTrace(key) {
+    var t = TRACES[key];
+    if (!t) return;
+    tabButtons.forEach(function (btn) {
+      var active = btn.getAttribute('data-trace') === key;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) panel.setAttribute('aria-labelledby', btn.id);
+    });
+
+    elSev.className = 'sev-pill ' + t.sevClass;
+    elSev.textContent = t.sev;
+    elUrl.textContent = t.url;
+
+    elTags.textContent = '';
+    t.tags.forEach(function (tag) {
+      var span = document.createElement('span');
+      span.textContent = tag;
+      elTags.appendChild(span);
+    });
+
+    setListItems(elClean, t.clean, 'pill-ok');
+    setListItems(elPaid, t.paid, 'pill-err');
+
+    elLog.textContent = '';
+    t.logs.forEach(function (row) {
+      var div = document.createElement('div');
+      div.className = 'log-row';
+      var k = document.createElement('span');
+      k.className = 'log-k';
+      k.textContent = row[0];
+      var c = document.createElement('code');
+      c.textContent = row[1];
+      div.appendChild(k);
+      div.appendChild(c);
+      elLog.appendChild(div);
+    });
+
+    elImpact.textContent = t.impact;
+  }
+
+  tabButtons.forEach(function (btn, idx) {
+    btn.addEventListener('click', function () {
+      renderTrace(btn.getAttribute('data-trace'));
+    });
+    btn.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+        ev.preventDefault();
+        var next = ev.key === 'ArrowRight'
+          ? (idx + 1) % tabButtons.length
+          : (idx - 1 + tabButtons.length) % tabButtons.length;
+        tabButtons[next].focus();
+        renderTrace(tabButtons[next].getAttribute('data-trace'));
+      }
+    });
+  });
+
+  function wireCopy(btnId, getText, defaultLabel, doneLabel) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var text = getText();
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        btn.textContent = doneLabel;
+        setTimeout(function () { btn.textContent = defaultLabel; }, 2000);
+        return;
+      }
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = doneLabel;
+        setTimeout(function () { btn.textContent = defaultLabel; }, 2000);
+      }).catch(function () {
+        btn.textContent = 'Copy manually';
+        setTimeout(function () { btn.textContent = defaultLabel; }, 2000);
+      });
+    });
+  }
+
+  wireCopy(
+    'copy-mcc-btn',
+    function () { return (document.getElementById('mcc-code') || {}).textContent || ''; },
+    'Copy script',
+    'Copied!'
+  );
+  wireCopy('copy-email-btn', function () { return 'atul48kumar90@gmail.com'; }, 'Copy email', 'Copied!');
+  wireCopy('copy-email-inline', function () { return 'atul48kumar90@gmail.com'; }, 'atul48kumar90@gmail.com', 'Copied email!');
+
+  // Prefill plan interest when clicking pricing CTA
+  var planInput = document.getElementById('plan-interest');
+  document.querySelectorAll('[data-prefill-plan]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      if (planInput) planInput.value = link.getAttribute('data-prefill-plan') || 'Free 10-URL Audit';
+    });
+  });
+
+  // Progressive-enhancement AJAX submit for FormSubmit.co
+  var form = document.getElementById('audit-form');
+  var statusEl = document.getElementById('form-status');
+  var submitBtn = document.getElementById('audit-submit');
+  if (form && statusEl && submitBtn) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var origLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending...';
+      statusEl.className = 'form-status';
+      statusEl.textContent = 'Submitting your URLs...';
+
+      var payload = new FormData(form);
+      fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: payload,
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function () {
+          form.reset();
+          statusEl.className = 'form-status is-ok';
+          statusEl.textContent = 'Received! I will run Chromium on those URLs and email back within 24 hours.';
+        })
+        .catch(function () {
+          statusEl.className = 'form-status is-err';
+          statusEl.textContent = 'Could not submit automatically — click "Open in Gmail Web" on the left or email atul48kumar90@gmail.com.';
+        })
+        .finally(function () {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origLabel;
+        });
+    });
+  }
+})();
