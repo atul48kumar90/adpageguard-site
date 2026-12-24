@@ -243,16 +243,24 @@
       statusEl.textContent = 'Submitting your URLs...';
 
       var payload = new FormData(form);
-      fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
+      var fetchOpts = {
         method: 'POST',
         headers: { Accept: 'application/json' },
         body: payload,
-      })
+      };
+      if (controller) fetchOpts.signal = controller.signal;
+
+      fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), fetchOpts)
         .then(function (res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
         })
-        .then(function () {
+        .then(function (data) {
+          if (!data || (data.success !== true && data.success !== 'true')) {
+            throw new Error((data && data.message) || 'Submission rejected');
+          }
           form.reset();
           statusEl.className = 'form-status is-ok';
           statusEl.textContent = 'Received! I will run Chromium on those URLs and email back within 24 hours.';
@@ -262,6 +270,7 @@
           statusEl.textContent = 'Could not submit automatically — click "Open in Gmail Web" on the left or email atul48kumar90@gmail.com.';
         })
         .finally(function () {
+          if (timeoutId) clearTimeout(timeoutId);
           submitBtn.disabled = false;
           submitBtn.textContent = origLabel;
         });
