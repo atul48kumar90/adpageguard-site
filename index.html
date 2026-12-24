@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdPageGuard — Paid Landing Page &amp; Attribution Forensics</title>
+  <meta name="description" content="Catch silent Google Ads gclid stripping, dead HubSpot/GTM embeds, empty hidden CRM fields, and Consent Mode v2 failures in real Chromium before they burn ad spend." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>AdPageGuard</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#checks">Checks</a>
+        <a href="#compare">Why Chromium</a>
+        <a href="#pricing">Pricing</a>
+        <a class="btn btn-sm btn-primary" href="mailto:atul48kumar90@gmail.com?subject=AdPageGuard%20Free%2010-URL%20Audit&amp;body=Hi%20Atul%2C%0A%0APlease%20run%20a%20free%2010-URL%20attribution%20audit%20on%3A%0A-%20https%3A%2F%2F%0A%0AThanks!">Free 10-URL Audit</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">Headless Chromium Forensics &middot; Read-Only &middot; Zero-FP Guardrails</div>
+          <h1>Catch silent Google Ads &amp; CRM attribution bugs before your next deploy burns ad spend.</h1>
+          <p class="lead">
+            Most paid-click failures return <code>HTTP 200</code>. AdPageGuard opens your real conversion pages in headless Chromium with synthetic <code>?gclid=</code> and UTM clicks, clicks your consent banner, and catches the attribution bugs uptime pings and ad scripts miss.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="mailto:atul48kumar90@gmail.com?subject=AdPageGuard%20Free%2010-URL%20Audit&amp;body=Hi%20Atul%2C%0A%0APlease%20run%20a%20free%2010-URL%20attribution%20audit%20on%3A%0A-%20https%3A%2F%2F%0A%0AThanks!">Request a Free 10-URL Audit</a>
+            <a class="btn btn-secondary" href="#checks">See What It Catches</a>
+          </div>
+          <p class="micro-note">No credit card. No ad-account access required. Never submits live forms.</p>
+        </div>
+
+        <aside class="proof-card" aria-label="Synthetic Forensic Proof Preview">
+          <div class="proof-topbar">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-amber"></span>
+            <span class="dot dot-green"></span>
+            <span class="proof-title">synthetic-proof-preview.png (example data)</span>
+          </div>
+          <div class="proof-body">
+            <div class="proof-url-row">
+              <span class="badge badge-crit">CRITICAL &middot; CONFIRMED</span>
+              <code>acme-saas.example/request-demo</code>
+            </div>
+            <div class="proof-stack">
+              <span>Active stack:</span>
+              <code>AW-999000111</code>
+              <code>GTM-DEMO123</code>
+              <code>HubSpot v4</code>
+            </div>
+            <div class="compare-split">
+              <div class="split-box">
+                <div class="split-label">Clean Direct Load</div>
+                <ul>
+                  <li><span class="ok">200</span> Final URL rendered</li>
+                  <li><span class="ok">OK</span> GTM container loaded</li>
+                  <li><span class="ok">G111</span> Consent granted</li>
+                </ul>
+              </div>
+              <div class="split-box split-fail">
+                <div class="split-label">Paid Click (?gclid=Cj0KC...)</div>
+                <ul>
+                  <li><span class="err">301</span> Dropped <code>gclid</code> &amp; UTMs</li>
+                  <li><span class="err">""</span> <code>GCLID__c</code> stayed empty</li>
+                  <li><span class="err">404</span> <code>forms.hsforms.com</code> SSR</li>
+                </ul>
+              </div>
+            </div>
+            <div class="proof-trace">
+              <div class="trace-line"><span class="trace-k">HOP 1</span><code>301 acme-saas.example/request-demo?gclid=Cj0KC... &rarr; www.acme-saas.example/</code></div>
+              <div class="trace-line"><span class="trace-k">DOM</span><code>input[name="GCLID__c"].value === "" (0 submit handlers found)</code></div>
+              <div class="trace-line"><span class="trace-k">RETRY</span><code>2/2 runs reproduced identically &middot; Proof PNG attached</code></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="checks" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Six P0 checks built around real agency &amp; RevOps failures</h2>
+          <p>Every finding requires live paid-stack detection and deterministic 2&times; confirmation retry before alerting — no noisy guesswork.</p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="card">
+            <div class="card-tag">CRITICAL</div>
+            <h3>301/302 &amp; SPA Param Stripping</h3>
+            <p>Detects server redirects (<code>apex &rarr; www</code>, locale hops, <code>#hash</code> rewrites) and client-side <code>replaceState</code> calls that wipe <code>?gclid=</code> or UTMs before <code>_gcl_aw</code> is written.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-tag">CRITICAL / HIGH</div>
+            <h3>Dead Forms &amp; GTM Containers</h3>
+            <p>Catches HubSpot v4 SSR <code>404</code> embeds that render zero form fields, broken Marketo scripts, and deleted <code>GTM-*</code> containers blocked by Chrome (<code>ERR_BLOCKED_BY_ORB</code>).</p>
+          </article>
+
+          <article class="card">
+            <div class="card-tag">CRITICAL</div>
+            <h3>Empty Hidden CRM Fields &amp; Case Bugs</h3>
+            <p>Flags visible HubSpot, Marketo, Pardot, and CF7 forms leaving <code>GCLID__c</code>, <code>utm_*</code>, or <code>0-1/form_api_utm_*</code> blank, plus scripts that lowercase case-sensitive <code>gclid</code> values.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-tag">CRITICAL</div>
+            <h3>Consent Mode v2 Stuck Denied</h3>
+            <p>Interacts with Cookiebot, OneTrust, Complianz, and HubSpot banners to verify <code>gcs</code> / <code>gcd</code> actually upgrade past <code>G100</code> after clicking Accept All.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-tag">HIGH</div>
+            <h3>CSP-Blocked Pixels &amp; sGTM TLS</h3>
+            <p>Surfaces strict Content Security Policies silently blocking Google Ads (<code>AW-*</code>), Meta, LinkedIn, or X beacons with no fallback, plus server-side GTM <code>503</code> or expired TLS chains.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-tag">CRITICAL / HIGH</div>
+            <h3>Premature Conversions &amp; Booking Drops</h3>
+            <p>Catches GA4 <code>generate_lead</code> firing immediately on page load before any submit, and inline Calendly/booking iframes that drop every UTM and <code>gclid</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Why uptime monitors and Google Ads scripts miss these bugs</h2>
+          <p>Pair your existing stack with real browser verification — agencies can also sync every client ad URL automatically with our free read-only Google Ads MCC Script.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>What actually breaks on paid clicks</th>
+                <th>Uptime Ping</th>
+                <th>Google Ads Script</th>
+                <th class="col-apg">AdPageGuard Chromium</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>HTTP 404 / 500 landing page crash</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td class="col-apg"><strong>Yes</strong></td>
+              </tr>
+              <tr>
+                <td>Server 301/302 stripping <code>gclid</code> / UTMs</td>
+                <td>No</td>
+                <td>Partial</td>
+                <td class="col-apg"><strong>Yes + Proof PNG</strong></td>
+              </tr>
+              <tr>
+                <td><code>_gcl_aw</code> cookie, SPA strip &amp; lowercased <code>gclid</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td class="col-apg"><strong>Yes</strong></td>
+              </tr>
+              <tr>
+                <td>HubSpot v4 404, empty hidden CRM fields, CSP blocks &amp; <code>gcs=G100</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td class="col-apg"><strong>Yes</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Founding pricing</h2>
+          <p>Start with a free 10-URL forensic check — upgrade only if it catches something worth preventing.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="price-card">
+            <div class="price-tier">Starter</div>
+            <div class="price-amount">$79<span>/mo</span></div>
+            <p class="price-desc">For in-house B2B SaaS growth &amp; RevOps teams protecting core demo and landing pages.</p>
+            <ul class="price-list">
+              <li>Up to 25 conversion URLs</li>
+              <li>Daily headless Chromium checks</li>
+              <li>2&times; confirmation retry on every alert</li>
+              <li>Diff-only Slack + email alerts with Proof PNGs</li>
+            </ul>
+            <a class="btn btn-secondary btn-block" href="mailto:atul48kumar90@gmail.com?subject=AdPageGuard%20Starter%20(%2479%2Fmo)&amp;body=Hi%20Atul%2C%0A%0AInterested%20in%20the%20Starter%20plan%20for%20our%20landing%20pages.%0A">Claim Starter Spot</a>
+          </article>
+
+          <article class="price-card price-featured">
+            <div class="price-badge">Best for PPC Teams</div>
+            <div class="price-tier">Agency MCC</div>
+            <div class="price-amount">$199<span>/mo</span></div>
+            <p class="price-desc">For PPC &amp; performance agencies monitoring landing pages across client Google Ads accounts.</p>
+            <ul class="price-list">
+              <li>Up to 150 conversion URLs across clients</li>
+              <li>Free read-only Google Ads MCC Script URL sync</li>
+              <li>Shareable Proof PNGs for client web teams</li>
+              <li>Slack alerts grouped by client account</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="mailto:atul48kumar90@gmail.com?subject=AdPageGuard%20Agency%20MCC%20(%24199%2Fmo)&amp;body=Hi%20Atul%2C%0A%0AInterested%20in%20Agency%20MCC%20monitoring%20plus%20the%20free%20MCC%20URL%20sync%20script.%0A">Claim Agency Spot</a>
+          </article>
+        </div>
+
+        <div class="free-audit-banner">
+          <div>
+            <h3>Want proof before paying a dollar?</h3>
+            <p>Send up to 10 live paid landing pages and I'll send back any confirmed P0 bugs with Proof PNGs — <strong>$0, no credit card.</strong></p>
+          </div>
+          <a class="btn btn-primary" href="mailto:atul48kumar90@gmail.com?subject=AdPageGuard%20Free%2010-URL%20Audit&amp;body=Hi%20Atul%2C%0A%0APlease%20run%20a%20free%2010-URL%20attribution%20audit%20on%3A%0A-%20https%3A%2F%2F%0A%0AThanks!">Run Free 10-URL Audit</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>AdPageGuard</strong> &middot; Built by Atul &middot; <a href="mailto:atul48kumar90@gmail.com">atul48kumar90@gmail.com</a>
+      </div>
+      <div class="footer-note">
+        Read-only checks on public landing pages. Never submits live forms, never stores customer PII, and never modifies Google Ads accounts.
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
