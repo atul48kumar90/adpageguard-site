@@ -176,9 +176,17 @@
     elImpact.textContent = t.impact;
   }
 
+  function trackEvent(path, title) {
+    if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+      window.goatcounter.count({ path: path, title: title, event: true });
+    }
+  }
+
   tabButtons.forEach(function (btn, idx) {
     btn.addEventListener('click', function () {
-      renderTrace(btn.getAttribute('data-trace'));
+      var key = btn.getAttribute('data-trace');
+      renderTrace(key);
+      trackEvent('event/trace-' + key, 'Inspect trace: ' + key);
     });
     btn.addEventListener('keydown', function (ev) {
       if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
@@ -187,15 +195,18 @@
           ? (idx + 1) % tabButtons.length
           : (idx - 1 + tabButtons.length) % tabButtons.length;
         tabButtons[next].focus();
-        renderTrace(tabButtons[next].getAttribute('data-trace'));
+        var nextKey = tabButtons[next].getAttribute('data-trace');
+        renderTrace(nextKey);
+        trackEvent('event/trace-' + nextKey, 'Inspect trace: ' + nextKey);
       }
     });
   });
 
-  function wireCopy(btnId, getText, defaultLabel, doneLabel) {
+  function wireCopy(btnId, getText, defaultLabel, doneLabel, onCopy) {
     var btn = document.getElementById(btnId);
     if (!btn) return;
     btn.addEventListener('click', function () {
+      if (onCopy) onCopy();
       var text = getText();
       if (!navigator.clipboard || !navigator.clipboard.writeText) {
         btn.textContent = doneLabel;
@@ -216,10 +227,30 @@
     'copy-mcc-btn',
     function () { return (document.getElementById('mcc-code') || {}).textContent || ''; },
     'Copy script',
-    'Copied!'
+    'Copied!',
+    function () { trackEvent('event/copy-mcc-script', 'Copy MCC script'); }
   );
-  wireCopy('copy-email-btn', function () { return 'atul48kumar90@gmail.com'; }, 'Copy email', 'Copied!');
-  wireCopy('copy-email-inline', function () { return 'atul48kumar90@gmail.com'; }, 'atul48kumar90@gmail.com', 'Copied email!');
+  wireCopy(
+    'copy-email-btn',
+    function () { return 'atul48kumar90@gmail.com'; },
+    'Copy email',
+    'Copied!',
+    function () { trackEvent('event/copy-email', 'Copy email'); }
+  );
+  wireCopy(
+    'copy-email-inline',
+    function () { return 'atul48kumar90@gmail.com'; },
+    'atul48kumar90@gmail.com',
+    'Copied email!',
+    function () { trackEvent('event/copy-email', 'Copy email'); }
+  );
+
+  var openGmailBtn = document.getElementById('open-gmail-btn');
+  if (openGmailBtn) {
+    openGmailBtn.addEventListener('click', function () {
+      trackEvent('event/open-gmail-web', 'Open Gmail Web');
+    });
+  }
 
   // Prefill plan interest when clicking pricing CTA
   var planInput = document.getElementById('plan-interest');
@@ -262,6 +293,7 @@
             throw new Error((data && data.message) || 'Submission rejected');
           }
           form.reset();
+          trackEvent('event/audit-form-submit', 'Audit form submitted');
           statusEl.className = 'form-status is-ok';
           statusEl.textContent = 'Received! I will run Chromium on those URLs and email back within 24 hours.';
         })
