@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AdPageGuard — Paid Landing Page &amp; Attribution Forensics</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121417'/%3E%3Crect x='7' y='9' width='11' height='14' rx='2' fill='%23c81e3a'/%3E%3Crect x='15' y='9' width='10' height='14' rx='2' fill='%230f766e' fill-opacity='0.78'/%3E%3C/svg%3E" />
-  <meta name="description" content="Catch silent Google Ads gclid stripping, dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
+  <meta name="description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
   <link rel="canonical" href="https://adpageguard.com/" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -35,22 +35,22 @@
       <div class="container hero-layout">
         <div class="hero-main">
           <p class="kicker">Paid-click forensics &middot; Real headless Chromium &middot; Zero JS tags to install</p>
-          <h1>Your landing page returns <em class="nowrap">200&nbsp;OK.</em><br />Your Google Ads tracking broke three weeks ago.</h1>
+          <h1>Your landing page returns <em class="nowrap">200&nbsp;OK.</em><br />Your paid ads tracking broke three weeks ago.</h1>
           <p class="hero-sub">
-            Uptime monitors check whether the page loads. AdPageGuard opens your conversion pages in Chromium with a real <code>?gclid=</code> click, accepts your consent banner, and catches the silent bugs that drain ad spend until someone notices the pipeline dip.
+            Uptime monitors check whether the page loads. AdPageGuard opens your conversion pages in Chromium with real <code>?gclid=</code> and <code>?fbclid=</code> paid clicks, accepts your consent banner, and catches the silent bugs that drain ad spend until someone notices the pipeline dip.
           </p>
           <div class="hero-actions">
             <a href="#audit" class="btn btn-ink">Get a free 10-URL check</a>
             <a href="#traces" class="text-link">Inspect 5 real failure modes &rarr;</a>
           </div>
-          <p class="hero-footnote">Read-only checks on public URLs. No Google Ads access needed. Never submits live forms.</p>
+          <p class="hero-footnote">Read-only checks on public URLs. No Google or Meta Ads account access needed. Never submits live forms.</p>
         </div>
 
         <aside class="field-card" aria-label="Field audit note">
-          <div class="field-label">Field Note &middot; Dec 2026</div>
+          <div class="field-label">Live Audit Findings</div>
           <p class="field-stat">~14%</p>
           <p class="field-copy">
-            of 800+ live B2B SaaS and agency conversion pages we tested returned <strong>HTTP 200</strong> while carrying a silent attribution drop, dead form embed, CSP-blocked ad tag, or load-time fake conversion.
+            of 1,000+ live B2B SaaS, DTC, and agency conversion pages we tested returned <strong>HTTP 200</strong> while carrying a silent attribution drop, dead form embed, CSP-blocked ad tag, or load-time fake conversion.
           </p>
           <dl class="field-meta">
             <div>
@@ -480,10 +480,10 @@ function resolveLoc(base, loc) {
               <span class="price-tag price-tag-solid">Most Useful for PPC</span>
             </div>
             <div class="price-num">$199<small>/mo</small></div>
-            <p class="price-blurb">For performance agencies watching landing pages across client Google Ads accounts.</p>
+            <p class="price-blurb">For performance agencies watching landing pages across client Google &amp; Meta Ads accounts.</p>
             <ul>
               <li>Up to 150 conversion URLs across clients</li>
-              <li>Google Ads MCC Script URL sync (Search + PMax)</li>
+              <li>Google Ads MCC script sync + Meta Ads URL lists</li>
               <li>White-label client HTML/PDF reports (your logo &amp; color)</li>
               <li>Slack alerts grouped per client account</li>
             </ul>
@@ -500,7 +500,7 @@ function resolveLoc(base, loc) {
           <p class="eyebrow">Free 10-URL Forensic Check</p>
           <h2>Send up to 10 paid URLs. Get real Proof PNGs back — $0.</h2>
           <p>
-            No demo call required. Drop your email and the landing pages you send Google Ads traffic to. I'll run them through headless Chromium with synthetic <code>?gclid=</code> clicks and email you back whatever breaks (or tell you cleanly if all 10 pass).
+            No demo call required. Drop your email and the landing pages you send Google or Meta Ads traffic to. I'll run them through headless Chromium with synthetic <code>?gclid=</code> and <code>?fbclid=</code> clicks and email you back whatever breaks (or tell you cleanly if all 10 pass).
           </p>
           <p>Running Meta Ads, LinkedIn, Bing, or TikTok too? Mention it with your URLs — every audit automatically checks Meta Pixel (<code>fbevents.js</code>, duplicate/premature <code>Lead</code> &amp; <code>Purchase</code>) and can also test <code>fbclid</code>/<code>_fbc</code>, <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
           <div class="audit-alt">
