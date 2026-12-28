@@ -260,7 +260,7 @@
     });
   });
 
-  // Progressive-enhancement AJAX submit for FormSubmit.co
+  // Progressive-enhancement AJAX submit for Web3Forms
   var form = document.getElementById('audit-form');
   var statusEl = document.getElementById('form-status');
   var submitBtn = document.getElementById('audit-submit');
@@ -283,7 +283,7 @@
       };
       if (controller) fetchOpts.signal = controller.signal;
 
-      fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), fetchOpts)
+      fetch(form.action, fetchOpts)
         .then(function (res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
