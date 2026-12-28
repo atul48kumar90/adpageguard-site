@@ -232,15 +232,15 @@
   );
   wireCopy(
     'copy-email-btn',
-    function () { return 'atul48kumar90@gmail.com'; },
+    function () { return 'atul@adpageguard.com'; },
     'Copy email',
     'Copied!',
     function () { trackEvent('event/copy-email', 'Copy email'); }
   );
   wireCopy(
     'copy-email-inline',
-    function () { return 'atul48kumar90@gmail.com'; },
-    'atul48kumar90@gmail.com',
+    function () { return 'atul@adpageguard.com'; },
+    'atul@adpageguard.com',
     'Copied email!',
     function () { trackEvent('event/copy-email', 'Copy email'); }
   );
@@ -299,7 +299,7 @@
         })
         .catch(function () {
           statusEl.className = 'form-status is-err';
-          statusEl.textContent = 'Could not submit automatically — click "Open in Gmail Web" on the left or email atul48kumar90@gmail.com.';
+          statusEl.textContent = 'Could not submit automatically — click "Open in Gmail Web" on the left or email atul@adpageguard.com.';
         })
         .finally(function () {
           if (timeoutId) clearTimeout(timeoutId);
