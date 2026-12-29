@@ -936,6 +936,25 @@ h2 {
   flex: 1;
 }
 
+.price-sample {
+  margin: -0.75rem 0 1rem;
+  font-size: 0.84rem;
+}
+
+.price-sample a {
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px dashed var(--line-strong);
+  padding-bottom: 1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.price-sample a:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 /* Free Audit Section */
 .section-audit {
   background: var(--paper-tint);

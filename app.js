@@ -252,6 +252,13 @@
     });
   }
 
+  var previewSampleLink = document.getElementById('preview-sample-link');
+  if (previewSampleLink) {
+    previewSampleLink.addEventListener('click', function () {
+      trackEvent('event/preview-sample-report', 'Preview sample report');
+    });
+  }
+
   // Prefill plan interest when clicking pricing CTA
   var planInput = document.getElementById('plan-interest');
   document.querySelectorAll('[data-prefill-plan]').forEach(function (link) {
