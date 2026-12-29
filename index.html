@@ -285,7 +285,7 @@
             <p class="eyebrow">Free Tool &middot; No Signup</p>
             <h2>Start with our free read-only Google Ads MCC script</h2>
             <p>
-              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search and Performance Max final URLs, checks up to 5 redirect hops for 4xx/5xx errors, stripped <code>gclid</code>/UTMs, and lowercased click IDs (while logging WAF blocks and timeouts separately so you don't get fake alerts), and outputs a clean URL list.
+              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search and Performance Max final URLs, checks up to 5 redirect hops for 4xx/5xx errors, stripped <code>gclid</code>/UTMs, lowercased click IDs, and broken ValueTrack macros or double-<code>?</code> templates (while logging WAF blocks and timeouts separately so you don't get fake alerts), and outputs a clean URL list.
             </p>
             <ol class="step-list">
               <li>Paste into any single account or MCC (auto-detects both).</li>
@@ -305,7 +305,8 @@
             <pre class="code-pre"><code id="mcc-code">/**
  * AdPageGuard MCC Lite — Free Google Ads Script (MCC or Single Account)
  * Finds top spend final URLs (Search/RSA + Performance Max), checks HTTP 4xx/5xx,
- * multi-hop gclid/UTM stripping, and gclid case corruption. Read-only GAQL.
+ * multi-hop gclid/UTM stripping, gclid case corruption, broken ValueTrack macros,
+ * empty UTMs, and double-? templates. Read-only GAQL.
  * WAF/bot blocks (403/406/429/CF-503) and fetch errors are logged as UNVERIFIED,
  * never emailed as broken pages.
  */
@@ -321,25 +322,79 @@ function main() {
   accts.forEach(function (a) {
     if (isMcc) AdsManagerApp.select(a);
     ['ad_group_ad', 'asset_group'].forEach(function (r) {
-      var fld = r === 'ad_group_ad' ? 'ad_group_ad.ad.final_urls' : 'asset_group.final_urls';
+      var cols = r === 'ad_group_ad'
+        ? 'ad_group_ad.ad.final_urls,ad_group_ad.ad.tracking_url_template,ad_group_ad.ad.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros'
+        : 'asset_group.final_urls,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros';
       var st = r === 'ad_group_ad' ? " AND ad_group_ad.status='ENABLED' AND ad_group.status='ENABLED'" : " AND asset_group.status='ENABLED'";
       try {
-        var rows = AdsApp.search('SELECT ' + fld + ',metrics.cost_micros FROM ' + r + " WHERE segments.date DURING LAST_30_DAYS AND campaign.status='ENABLED'" + st);
+        var rows = AdsApp.search('SELECT ' + cols + ' FROM ' + r + " WHERE segments.date DURING LAST_30_DAYS AND campaign.status='ENABLED'" + st);
         while (rows.hasNext()) {
-          var row = rows.next(), grp = r === 'ad_group_ad' ? (row.adGroupAd || row.ad_group_ad || {}).ad : (row.assetGroup || row.asset_group);
+          var row = rows.next(), ag = row.adGroup || row.ad_group || {}, cmp = row.campaign || {};
+          var grp = r === 'ad_group_ad' ? (row.adGroupAd || row.ad_group_ad || {}).ad : (row.assetGroup || row.asset_group);
           var urls = (grp &amp;&amp; (grp.finalUrls || grp.final_urls)) || [], cost = Number((row.metrics &amp;&amp; (row.metrics.costMicros || row.metrics.cost_micros)) || 0) / 1e6;
-          urls.forEach(function (u) { u = stripFrag(String(u || '').trim()); if (/^https?:\/\//i.test(u)) map[u] = (map[u] || 0) + cost; });
+          var tpl = firstNonEmpty(grp &amp;&amp; (grp.trackingUrlTemplate || grp.tracking_url_template), ag.trackingUrlTemplate || ag.tracking_url_template, cmp.trackingUrlTemplate || cmp.tracking_url_template);
+          var sfx = firstNonEmpty(grp &amp;&amp; (grp.finalUrlSuffix || grp.final_url_suffix), ag.finalUrlSuffix || ag.final_url_suffix, cmp.finalUrlSuffix || cmp.final_url_suffix);
+          urls.forEach(function (u) {
+            u = stripFrag(String(u || '').trim());
+            if (!/^https?:\/\//i.test(u)) return;
+            if (!map[u]) map[u] = { cost: 0, tplIssue: '' };
+            map[u].cost += cost;
+            var ti = checkTemplate(u, tpl, sfx);
+            if (ti &amp;&amp; !map[u].tplIssue) map[u].tplIssue = ti;
+          });
         }
       } catch (e) { Logger.log('Skip ' + a.getCustomerId() + ' ' + r + ': ' + e.message); }
     });
   });
-  var top = Object.keys(map).sort(function (x, y) { return map[y] - map[x]; }).slice(0, MAX_URLS);
-  var out = top.map(function (u) { return checkHops(u); });
+  var top = Object.keys(map).sort(function (x, y) { return map[y].cost - map[x].cost; }).slice(0, MAX_URLS);
+  var out = top.map(function (u) {
+    var res = checkHops(u), ti = map[u].tplIssue;
+    if (ti) res.issue = res.issue ? (res.issue === ti ? res.issue : ti + ',' + res.issue) : ti;
+    return res;
+  });
   var bad = out.filter(function (x) { return x.issue; }), unv = out.filter(function (x) { return x.warning; });
   Logger.log('# AdPageGuard MCC Export (' + out.length + ' URLs, ' + bad.length + ' issue(s), ' + unv.length + ' unverified)\n' + top.join('\n'));
   if (WEBHOOK_URL) UrlFetchApp.fetch(WEBHOOK_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ version: 1, source: 'google-ads-mcc', urls: out }) });
   if (EMAIL_TO &amp;&amp; bad.length) MailApp.sendEmail(EMAIL_TO, 'AdPageGuard: ' + bad.length + ' paid URL issue(s)', bad.map(function (x) { return x.issue + ' | HTTP ' + x.status + ' | ' + x.url; }).join('\n') + (unv.length ? '\n\n(' + unv.length + ' WAF/fetch-unverified URL(s) skipped — verify in a real browser.)' : ''));
 }
+function checkTemplate(url, tpl, sfx) {
+  var u = String(url || ''), t = String(tpl || '').trim(), s = String(sfx || '').trim(), vals = [u, t, s], i;
+  for (i = 0; i &lt; vals.length; i++) if (/\{\{|\}\}|%7b%7b|%7d%7d/i.test(vals[i])) return 'DOUBLE_BRACE_MACRO';
+  for (i = 0; i &lt; vals.length; i++) if (hasMalformedBraces(vals[i])) return 'MALFORMED_MACRO';
+  if (t &amp;&amp; !/\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/i.test(t)) return 'MISSING_LPURL';
+  if (hasDoubleQ(u)) return 'DOUBLE_QUESTION_MARK';
+  if (s &amp;&amp; (s.charAt(0) === '?' || hasQueryParamQ(s))) return 'DOUBLE_QUESTION_MARK';
+  if (t &amp;&amp; (t.indexOf('??') !== -1 || hasDoubleQ(t.replace(/\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/gi, 'https://lp.example')))) return 'DOUBLE_QUESTION_MARK';
+  var qs = [queryPart(u), queryPart(t), s];
+  for (i = 0; i &lt; qs.length; i++) if (/(?:^|[?&amp;])utm_(?:source|medium|campaign|term|content)=(?:&amp;|$)/i.test(qs[i])) return 'EMPTY_UTM_PARAM';
+  return '';
+}
+function firstNonEmpty() {
+  for (var i = 0; i &lt; arguments.length; i++) { var v = String(arguments[i] || '').trim(); if (v) return v; }
+  return '';
+}
+function queryPart(u) { var c = stripFrag(String(u || '')), qi = c.indexOf('?'); return qi === -1 ? '' : c.slice(qi + 1); }
+function hasMalformedBraces(str) {
+  if (/\{\s*\}/.test(str)) return true;
+  var d = 0;
+  for (var i = 0; i &lt; str.length; i++) {
+    var ch = str.charAt(i);
+    if (ch === '{') { d++; if (d &gt; 1) return true; }
+    else if (ch === '}') { d--; if (d &lt; 0) return true; }
+  }
+  return d !== 0;
+}
+function hasQueryParamQ(q) {
+  var pairs = String(q || '').split('&amp;');
+  for (var i = 0; i &lt; pairs.length; i++) {
+    var p = pairs[i];
+    if (p.indexOf('?') === -1) continue;
+    var eq = p.indexOf('='), k = eq === -1 ? p : p.slice(0, eq), v = eq === -1 ? '' : p.slice(eq + 1);
+    if (k.indexOf('?') !== -1 || !/^https?:\/\//i.test(v)) return true;
+  }
+  return false;
+}
+function hasDoubleQ(url) { var q = queryPart(url); return q ? hasQueryParamQ(q) : false; }
 function checkHops(raw) {
   var cur = prepareUrl(raw), status = 0;
   for (var h = 0; h &lt; MAX_HOPS; h++) {
@@ -354,6 +409,8 @@ function checkHops(raw) {
       var loc = getHdr(hdrs, 'location').trim();
       if (!loc) return { url: raw, status: status, issue: 'MISSING_LOCATION', warning: '' };
       var next = stripFrag(resolveLoc(cur, loc)), g = getQ(next, 'gclid'), u = getQ(next, 'utm_source');
+      if (hasDoubleQ(next)) return { url: raw, status: status, issue: 'DOUBLE_QUESTION_MARK', warning: '' };
+      if (/\{\{|\}\}|%7b%7b|%7d%7d/i.test(next) || (cur.indexOf('{') === -1 &amp;&amp; /(?:\{|%7b)[a-z_][a-z0-9_.:-]*(?:\}|%7d)/i.test(next))) return { url: raw, status: status, issue: 'UNEXPANDED_MACRO', warning: '' };
       if (!g) return { url: raw, status: status, issue: 'STRIPPED_GCLID', warning: '' };
       if (g !== TEST_GCLID) return { url: raw, status: status, issue: g.toLowerCase() === TEST_GCLID.toLowerCase() ? 'CASE_CORRUPTED_GCLID' : 'MODIFIED_GCLID', warning: '' };
       if (!u) return { url: raw, status: status, issue: 'STRIPPED_UTM', warning: '' };
