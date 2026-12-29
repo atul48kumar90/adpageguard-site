@@ -178,43 +178,43 @@
             <li>
               <span class="bug-num">01</span>
               <div>
-                <h3>301/302, SPA param stripping &amp; paid-param 404s</h3>
-                <p>Catches trailing-slash rules, <code>/en-gb/</code> redirects, <code>#hash</code> rewrites, React <code>history.replaceState</code> calls that wipe <code>gclid</code>, <code>fbclid</code>, or UTMs before <code>_gcl_aw</code>/<code>_fbc</code> land, and strict routers returning <code>404/410</code> only when ad query params are attached.</p>
+                <h3>Paid clicks losing attribution (or hitting 404) on landing</h3>
+                <p>Catches trailing-slash redirects, <code>/en-gb/</code> geo-redirects, and site scripts that wipe <code>gclid</code>, <code>fbclid</code>, or UTMs before <code>_gcl_aw</code>/<code>_fbc</code> cookies land — plus pages that return <code>404/410</code> only when ad tracking parameters are attached.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">02</span>
               <div>
-                <h3>Dead HubSpot v4 forms &amp; deleted GTM containers</h3>
-                <p>Spots SSR embeds like <code>forms.hsforms.com/embed/v4/...</code> returning <code>404</code> on a live page (zero form fields rendered) and stale <code>GTM-*</code> IDs blocked with <code>ERR_BLOCKED_BY_ORB</code>.</p>
+                <h3>Broken lead forms &amp; dead tag containers on live 200 OK pages</h3>
+                <p>Spots dead HubSpot v4 form embeds returning <code>404</code> (leaving an empty box where the demo form should render) and deleted or broken <code>GTM-*</code> containers that silently kill downstream conversion tags.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">03</span>
               <div>
-                <h3>Blank hidden CRM fields &amp; lowercased click IDs</h3>
-                <p>Inspects visible HubSpot, Marketo, Pardot, and CF7 forms (including cross-origin iframes and <code>0-1/</code> v4 prefixes) for empty <code>GCLID__c</code> or <code>utm_*</code> fields, plus scripts or redirects that lowercase case-sensitive <code>gclid</code>, <code>fbclid</code>, or <code>ttclid</code> values.</p>
+                <h3>Leads entering your CRM with blank or corrupted ad click IDs</h3>
+                <p>Inspects visible HubSpot, Marketo, Pardot, CF7, and &ldquo;Book a Demo&rdquo; modal forms (including cross-origin iframes and <code>0-1/</code> v4 prefixes) for blank <code>GCLID__c</code> or <code>utm_*</code> fields — plus scripts or redirects that lowercase case-sensitive <code>gclid</code>, <code>fbclid</code>, or <code>ttclid</code> values.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">04</span>
               <div>
-                <h3>Consent Mode v2 stuck denied after Accept All</h3>
-                <p>Clicks Cookiebot, OneTrust, Complianz, and HubSpot banners to verify <code>gcs</code>/<code>gcd</code> actually transition out of <code>G100</code>. <em>(EU/UK geo-egress available for strict EEA banners.)</em></p>
+                <h3>Cookie banners keeping Google Ads tracking blocked after &ldquo;Accept All&rdquo;</h3>
+                <p>Clicks Cookiebot, OneTrust, Complianz, and HubSpot banners to verify Consent Mode v2 (<code>gcs</code>/<code>gcd</code>) actually transitions out of <code>G100</code>. <em>(EU/UK geo-routing available on request for strict EEA banners.)</em></p>
               </div>
             </li>
             <li>
               <span class="bug-num">05</span>
               <div>
-                <h3>CSP-blocked ad beacons &amp; broken sGTM TLS</h3>
-                <p>Flags strict Content Security Policies blocking <code>googleadservices.com</code>, Meta <code>fbevents.js</code>, LinkedIn, or X pixels with no fallback — plus server-side GTM <code>503</code> outages and missing intermediate TLS certs.</p>
+                <h3>Ad pixels &amp; server-side tracking silently blocked from firing</h3>
+                <p>Flags strict security headers blocking <code>googleadservices.com</code>, Meta <code>fbevents.js</code>, LinkedIn, or TikTok pixels with no fallback — plus outages or TLS failures on first-party sGTM and Meta CAPI gateways.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">06</span>
               <div>
-                <h3>Load-time fake conversions &amp; booking iframe drops</h3>
-                <p>Catches GA4 <code>generate_lead</code> and Meta Pixel <code>Lead</code>/<code>Purchase</code> events firing on initial page load before any submit, and inline Calendly/booking embeds that drop every UTM and <code>gclid</code> (we even see literal <code>embed_domain=yourdomain.com</code>).</p>
+                <h3>Fake conversions inflating bids &amp; booking embeds dropping UTMs</h3>
+                <p>Catches GA4 <code>generate_lead</code>, Meta <code>Lead</code>/<code>Purchase</code>, and monetary Google Ads conversions firing on initial page load before any submit, and inline Calendly/booking embeds that drop every UTM and <code>gclid</code>.</p>
               </div>
             </li>
           </ol>
@@ -254,7 +254,7 @@
                 <td class="td-apg">Yes + trace PNG</td>
               </tr>
               <tr>
-                <td>SPA <code>replaceState</code>, <code>_gcl_aw</code>/<code>_fbc</code> &amp; lowercased click IDs</td>
+                <td>Site scripts wiping or lowercasing click IDs (<code>gclid</code>/<code>fbclid</code>) &amp; missing <code>_gcl_aw</code>/<code>_fbc</code></td>
                 <td>No</td>
                 <td>No</td>
                 <td class="td-apg">Yes</td>
@@ -480,7 +480,7 @@ function resolveLoc(base, loc) {
             Read enough threads in <code>r/PPC</code> and <code>r/GoogleAds</code> and you notice the same story every week: spend stays flat, conversions fall off a cliff, someone blames the auction for 14 days — and it turns out a CDN rule started stripping <code>gclid</code> or <code>fbclid</code>, a CMP update locked Consent Mode at <code>G100</code>, or a new HubSpot v4 embed broke the hidden field selector.
           </p>
           <p>
-            I'm Atul, a backend developer building AdPageGuard to catch those exact failures automatically with a real browser and a screenshot you can hand straight to a web developer. Early stage, no VC fluff, no fake logo bar — I'd rather earn trust by running a real audit on your own pages first.
+            I'm Atul — an engineer building AdPageGuard to catch silent paid-attribution failures automatically with a real browser and a Proof PNG you can hand straight to any web developer. Early stage, no VC fluff, no fake logo bar — I'd rather earn trust by running a real audit on your own pages first.
           </p>
           <p class="sig">&mdash; Atul &middot; <button type="button" class="inline-copy" id="copy-email-inline">atul@adpageguard.com</button></p>
         </div>
