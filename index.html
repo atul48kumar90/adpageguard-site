@@ -7,6 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121417'/%3E%3Crect x='7' y='9' width='11' height='14' rx='2' fill='%23c81e3a'/%3E%3Crect x='15' y='9' width='10' height='14' rx='2' fill='%230f766e' fill-opacity='0.78'/%3E%3C/svg%3E" />
   <meta name="description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
   <link rel="canonical" href="https://adpageguard.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="AdPageGuard" />
+  <meta property="og:url" content="https://adpageguard.com/" />
+  <meta property="og:title" content="AdPageGuard — Paid Landing Page &amp; Attribution Forensics" />
+  <meta property="og:description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="AdPageGuard — Paid Landing Page &amp; Attribution Forensics" />
+  <meta name="twitter:description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -111,6 +119,7 @@
               </div>
               <div class="bar-tags" id="trace-tags">
                 <span>AW-999000111</span>
+                <span>Meta Pixel</span>
                 <span>GTM-DEMO123</span>
               </div>
             </div>
@@ -120,29 +129,29 @@
                 <div class="diff-head">Direct Clean Load</div>
                 <ul class="diff-list" id="trace-clean">
                   <li><span class="pill-ok">200</span> Final page rendered cleanly</li>
-                  <li><span class="pill-ok">OK</span> GTM &amp; Google Ads loaded</li>
+                  <li><span class="pill-ok">OK</span> GTM, Google Ads &amp; Meta Pixel loaded</li>
                   <li><span class="pill-ok">G111</span> Consent updated on accept</li>
                 </ul>
               </div>
               <div class="diff-col diff-col-bad">
-                <div class="diff-head">Synthetic Paid Click (<code>?gclid=Cj0KC...</code>)</div>
+                <div class="diff-head">Synthetic Paid Click (<code>?gclid=</code> &amp; <code>?fbclid=</code>)</div>
                 <ul class="diff-list" id="trace-paid">
-                  <li><span class="pill-err">301</span> Apex &rarr; <code>www.</code> stripped query string</li>
-                  <li><span class="pill-err">MISS</span> <code>_gcl_aw</code> cookie never written</li>
-                  <li><span class="pill-err">0/6</span> UTMs lost before tags fired</li>
+                  <li><span class="pill-err">301</span> Trailing-slash redirect stripped query string</li>
+                  <li><span class="pill-err">MISS</span> <code>_gcl_aw</code> &amp; <code>_fbc</code> cookies never written</li>
+                  <li><span class="pill-err">0/6</span> UTMs &amp; click IDs lost before tags fired</li>
                 </ul>
               </div>
             </div>
 
             <div class="trace-log" id="trace-log" aria-label="Browser forensic trace">
-              <div class="log-row"><span class="log-k">HOP 1</span><code>301 https://acme-saas.example/request-demo?utm_source=cpc&amp;gclid=Cj0KC...</code></div>
-              <div class="log-row"><span class="log-k">LOC</span><code>https://www.acme-saas.example/request-demo/  (query string dropped)</code></div>
+              <div class="log-row"><span class="log-k">HOP 1</span><code>301 https://acme-saas.example/request-demo?utm_source=cpc&amp;gclid=Cj0KC...&amp;fbclid=IwAR...</code></div>
+              <div class="log-row"><span class="log-k">LOC</span><code>https://acme-saas.example/request-demo/  (query string dropped)</code></div>
               <div class="log-row"><span class="log-k">CHECK</span><code>Retry 2/2 reproduced identically &middot; Proof PNG saved</code></div>
             </div>
 
             <div class="trace-impact">
               <strong>Why this hurts spend:</strong>
-              <span id="trace-impact">Every click routed through the non-canonical host drops its gclid before GTM initializes. Your ad platform thinks those demos came from direct traffic and under-bids your best keywords.</span>
+              <span id="trace-impact">Every paid click hitting the non-trailing-slash URL drops its gclid, fbclid, and UTMs before GTM or Meta Pixel initialize. Your ad platforms attribute those demos to direct traffic and under-bid your best campaigns.</span>
             </div>
           </div>
         </div>
@@ -169,8 +178,8 @@
             <li>
               <span class="bug-num">01</span>
               <div>
-                <h3>301/302, locale &amp; SPA param stripping</h3>
-                <p>Catches <code>apex &rarr; www</code> hops, <code>/en-gb/</code> redirects, <code>#hash</code> rewrites, and React <code>history.replaceState</code> calls that wipe <code>gclid</code> or UTMs before <code>_gcl_aw</code> lands.</p>
+                <h3>301/302, SPA param stripping &amp; paid-param 404s</h3>
+                <p>Catches trailing-slash rules, <code>/en-gb/</code> redirects, <code>#hash</code> rewrites, React <code>history.replaceState</code> calls that wipe <code>gclid</code>, <code>fbclid</code>, or UTMs before <code>_gcl_aw</code>/<code>_fbc</code> land, and strict routers returning <code>404/410</code> only when ad query params are attached.</p>
               </div>
             </li>
             <li>
@@ -184,7 +193,7 @@
               <span class="bug-num">03</span>
               <div>
                 <h3>Blank hidden CRM fields &amp; lowercased click IDs</h3>
-                <p>Inspects visible HubSpot, Marketo, Pardot, and CF7 forms (including cross-origin iframes and <code>0-1/</code> v4 prefixes) for empty <code>GCLID__c</code> or <code>utm_*</code> fields, plus scripts that lowercase case-sensitive <code>gclid</code> values.</p>
+                <p>Inspects visible HubSpot, Marketo, Pardot, and CF7 forms (including cross-origin iframes and <code>0-1/</code> v4 prefixes) for empty <code>GCLID__c</code> or <code>utm_*</code> fields, plus scripts or redirects that lowercase case-sensitive <code>gclid</code>, <code>fbclid</code>, or <code>ttclid</code> values.</p>
               </div>
             </li>
             <li>
@@ -239,13 +248,13 @@
                 <td class="td-apg">Yes</td>
               </tr>
               <tr>
-                <td>Server 301/302 strips <code>?gclid=</code> or UTMs</td>
+                <td>Server 301/302 strips <code>?gclid=</code>, <code>?fbclid=</code>, or UTMs &mdash; or crashes with <code>404</code></td>
                 <td>No</td>
                 <td>Partial</td>
                 <td class="td-apg">Yes + trace PNG</td>
               </tr>
               <tr>
-                <td>SPA <code>replaceState</code>, <code>_gcl_aw</code> &amp; lowercased <code>gclid</code></td>
+                <td>SPA <code>replaceState</code>, <code>_gcl_aw</code>/<code>_fbc</code> &amp; lowercased click IDs</td>
                 <td>No</td>
                 <td>No</td>
                 <td class="td-apg">Yes</td>
@@ -257,7 +266,7 @@
                 <td class="td-apg">Yes</td>
               </tr>
               <tr>
-                <td>Consent Mode v2 stuck <code>G100</code>, CSP blocks &amp; fake <code>generate_lead</code></td>
+                <td>Consent Mode v2 stuck <code>G100</code>, CSP blocks &amp; fake <code>generate_lead</code> / Meta <code>Lead</code></td>
                 <td>No</td>
                 <td>No</td>
                 <td class="td-apg">Yes</td>
@@ -411,7 +420,7 @@ function resolveLoc(base, loc) {
           <p class="eyebrow">Why I Built This</p>
           <h2>No black box, no bloated suite — just the check I wished existed before blaming keywords.</h2>
           <p>
-            Read enough threads in <code>r/PPC</code> and <code>r/GoogleAds</code> and you notice the same story every week: spend stays flat, conversions fall off a cliff, someone blames the auction for 14 days — and it turns out a CDN rule started stripping <code>gclid</code>, a CMP update locked Consent Mode at <code>G100</code>, or a new HubSpot v4 embed broke the hidden field selector.
+            Read enough threads in <code>r/PPC</code> and <code>r/GoogleAds</code> and you notice the same story every week: spend stays flat, conversions fall off a cliff, someone blames the auction for 14 days — and it turns out a CDN rule started stripping <code>gclid</code> or <code>fbclid</code>, a CMP update locked Consent Mode at <code>G100</code>, or a new HubSpot v4 embed broke the hidden field selector.
           </p>
           <p>
             I'm Atul, a backend developer building AdPageGuard to catch those exact failures automatically with a real browser and a screenshot you can hand straight to a web developer. Early stage, no VC fluff, no fake logo bar — I'd rather earn trust by running a real audit on your own pages first.
@@ -422,7 +431,7 @@ function resolveLoc(base, loc) {
         <aside class="not-box">
           <h3>What AdPageGuard does <em>not</em> do</h3>
           <ul class="not-list">
-            <li><span>&times;</span> Never modifies your Google Ads bids, budgets, or campaigns.</li>
+            <li><span>&times;</span> Never modifies your Google or Meta Ads bids, budgets, or campaigns.</li>
             <li><span>&times;</span> Never submits fake test leads into HubSpot, Marketo, or Salesforce.</li>
             <li><span>&times;</span> Never asks you to install another JS pixel or GTM snippet.</li>
             <li><span>&times;</span> Never spams you on flaky single-run blips — every alert retries twice in Chromium.</li>
@@ -454,6 +463,7 @@ function resolveLoc(base, loc) {
               <li>Full headless Chromium audit (2&times; verified)</li>
               <li>Single-file HTML/PDF report with Proof PNGs</li>
               <li>Exact dev fix notes + re-check after fixes</li>
+              <li>100% credited toward your first 2 months on Agency MCC</li>
             </ul>
             <a href="#audit" class="btn btn-outline btn-block" data-prefill-plan="Deep Audit ($299 one-time)">Request one-time audit</a>
           </article>
@@ -470,6 +480,7 @@ function resolveLoc(base, loc) {
               <li>Daily headless Chromium checks</li>
               <li>2&times; confirmation retry before any alert</li>
               <li>Diff-only Slack + email alerts with Proof PNGs</li>
+              <li>Weekly Friday &ldquo;All Clear&rdquo; summary so you know checks ran</li>
             </ul>
             <a href="#audit" class="btn btn-outline btn-block" data-prefill-plan="Starter ($79/mo)">Start with free 10-URL audit</a>
           </article>
@@ -486,6 +497,7 @@ function resolveLoc(base, loc) {
               <li>Google Ads MCC script sync + Meta Ads URL lists</li>
               <li>White-label client HTML/PDF reports (your logo &amp; color)</li>
               <li>Slack alerts grouped per client account</li>
+              <li>Weekly Friday &ldquo;All Clear&rdquo; digest across all client accounts</li>
             </ul>
             <a href="#audit" class="btn btn-ink btn-block" data-prefill-plan="Agency MCC ($199/mo)">Start with free 10-URL audit</a>
           </article>
@@ -502,7 +514,7 @@ function resolveLoc(base, loc) {
           <p>
             No demo call required. Drop your email and the landing pages you send Google or Meta Ads traffic to. I'll run them through headless Chromium with synthetic <code>?gclid=</code> and <code>?fbclid=</code> clicks and email you back whatever breaks (or tell you cleanly if all 10 pass).
           </p>
-          <p>Running Meta Ads, LinkedIn, Bing, or TikTok too? Mention it with your URLs — every audit automatically checks Meta Pixel (<code>fbevents.js</code>, duplicate/premature <code>Lead</code> &amp; <code>Purchase</code>) and can also test <code>fbclid</code>/<code>_fbc</code>, <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
+          <p>Running LinkedIn, Bing, or TikTok Ads too? Mention it with your URLs — every audit already checks Google Ads (<code>gclid</code>/<code>_gcl_aw</code>) and Meta Pixel (<code>fbclid</code>/<code>_fbc</code>, duplicate/premature <code>Lead</code> &amp; <code>Purchase</code>), and can also test <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
           <div class="audit-alt">
             <span>Prefer email directly?</span>
             <div class="audit-alt-btns">
