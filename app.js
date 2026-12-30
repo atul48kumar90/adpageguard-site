@@ -209,7 +209,19 @@
       if (onCopy) onCopy();
       var text = getText();
       if (!navigator.clipboard || !navigator.clipboard.writeText) {
-        btn.textContent = doneLabel;
+        var copied = false;
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) {}
+        btn.textContent = copied ? doneLabel : 'Copy manually';
         setTimeout(function () { btn.textContent = defaultLabel; }, 2000);
         return;
       }

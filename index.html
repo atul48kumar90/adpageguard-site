@@ -285,12 +285,12 @@
             <p class="eyebrow">Free Tool &middot; No Signup</p>
             <h2>Start with our free read-only Google Ads MCC script</h2>
             <p>
-              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search and Performance Max final URLs, checks up to 5 redirect hops for 4xx/5xx errors, stripped <code>gclid</code>/UTMs, lowercased click IDs, and broken ValueTrack macros or double-<code>?</code> templates (while logging WAF blocks and timeouts separately so you don't get fake alerts), and outputs a clean URL list.
+              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search ads, Keywords, Performance Max, and Account/Campaign/Ad-Group Sitelinks, audits account auto-tagging and 4-level ValueTrack templates (<code>{campaignname}</code>/<code>{campaign_id}</code> typos, <code>{{...}}</code>, missing <code>{lpurl}</code>, double-<code>?</code>, empty UTMs), and follows up to 5 redirect hops for 4xx/5xx errors (retrying 5xx blips once), stripped or lowercased <code>gclid</code>/UTMs, HTTPS&rarr;HTTP downgrades, and deleted-page homepage bounces (isolating WAF/geo blocks separately so you don't get fake alerts).
             </p>
             <ol class="step-list">
-              <li>Paste into any single account or MCC (auto-detects both).</li>
-              <li>Click <strong>Authorize &rarr; Preview</strong> — strictly read-only GAQL queries.</li>
-              <li>Schedule daily and optionally add <code>EMAIL_TO</code> for instant alerts.</li>
+              <li>Paste into any single account or MCC (auto-detects both; optional <code>ACCOUNT_IDS</code> allowlist).</li>
+              <li>Click <strong>Authorize &rarr; Preview</strong> — strictly read-only GAQL queries with a 24-min safety cap.</li>
+              <li>Schedule daily and optionally add <code>EMAIL_TO</code> or <code>SLACK_WEBHOOK_URL</code> for spend-ranked campaign alerts.</li>
             </ol>
             <p class="mcc-note">
               Want full Chromium checks (<code>_gcl_aw</code>, hidden CRM fields, CSP blocks, Consent Mode v2, Proof PNGs) on that same URL list? Send it over in the audit form below.
@@ -304,75 +304,224 @@
             </div>
             <pre class="code-pre"><code id="mcc-code">/**
  * AdPageGuard MCC Lite — Free Google Ads Script (MCC or Single Account)
- * Finds top spend final URLs (Search/RSA + Performance Max), checks HTTP 4xx/5xx,
- * multi-hop gclid/UTM stripping, gclid case corruption, broken ValueTrack macros,
- * empty UTMs, and double-? templates. Read-only GAQL.
- * WAF/bot blocks (403/406/429/CF-503) and fetch errors are logged as UNVERIFIED,
- * never emailed as broken pages.
+ * Read-only GAQL across Search/RSA, Keywords, Performance Max, Account/Campaign/Ad-Group
+ * Sitelinks, and Account settings. Checks: disabled auto-tagging, 4-level ValueTrack &amp;
+ * template bugs ({campaignname}/{campaign_id}/{campaign} typos, {{...}}, malformed braces,
+ * missing {lpurl}, conditional double-?, empty UTMs), HTTP 4xx/5xx (1x 5xx blip retry),
+ * multi-hop gclid/UTM stripping, gclid case corruption, HTTPS-&gt;HTTP downgrades, and
+ * deleted-page redirects to homepage. WAF/geo blocks (403/406/429/451/CF-503) are UNVERIFIED.
  */
-var WEBHOOK_URL = '', EMAIL_TO = '', MAX_URLS = 50, MAX_HOPS = 5, TEST_GCLID = 'ApgCheck123AbC', TEST_UTM = 'apg_check';
+var EMAIL_TO = '', SLACK_WEBHOOK_URL = '', WEBHOOK_URL = '', ACCOUNT_IDS = [];
+var MAX_URLS = 50, MAX_ACCOUNTS = 50, MAX_HOPS = 5, MAX_RUNTIME_MS = 24 * 60 * 1000;
+var TEST_GCLID = 'ApgCheck123AbC', TEST_UTM = 'apg_check';
 var FETCH_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   'Accept-Language': 'en-US,en;q=0.9',
 };
+var BAD_VT_MACROS = /^(?:campaign|campaignname|campaign_name|campaign_id|adgroup|ad_group|adgroupname|adgroup_name|adgroup_id|ad_group_id|ad_group_name|adset|adset_name|adset_id|ad_name|ad_id|utm_source|utm_medium|utm_campaign|utm_term|utm_content|keyword_id|match_type|site_source_name|placement_name|account_id|account_name|querystring|bidmatchtype|orderitemid)$/;
+var LPURL_RE = /\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/i;
+
 function main() {
-  var map = {}, isMcc = typeof AdsManagerApp !== 'undefined', accts = isMcc ? [] : [AdsApp.currentAccount()];
-  if (isMcc) { var it = AdsManagerApp.accounts().withLimit(50).get(); while (it.hasNext()) accts.push(it.next()); }
-  accts.forEach(function (a) {
-    if (isMcc) AdsManagerApp.select(a);
-    ['ad_group_ad', 'asset_group'].forEach(function (r) {
-      var cols = r === 'ad_group_ad'
-        ? 'ad_group_ad.ad.final_urls,ad_group_ad.ad.tracking_url_template,ad_group_ad.ad.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros'
-        : 'asset_group.final_urls,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros';
-      var st = r === 'ad_group_ad' ? " AND ad_group_ad.status='ENABLED' AND ad_group.status='ENABLED'" : " AND asset_group.status='ENABLED'";
+  var t0 = Date.now(), map = {}, autoTagOff = [], timedOut = false, isMcc = typeof AdsManagerApp !== 'undefined', accts = [];
+  if (isMcc) {
+    var sel = AdsManagerApp.accounts();
+    if (ACCOUNT_IDS &amp;&amp; ACCOUNT_IDS.length) sel = sel.withIds(ACCOUNT_IDS);
+    else if (typeof sel.withCondition === 'function') { try { sel = sel.withCondition("customer_client.status = 'ENABLED'"); } catch (e) {} }
+    var it = sel.withLimit(MAX_ACCOUNTS).get();
+    while (it.hasNext()) accts.push(it.next());
+  } else { accts.push(AdsApp.currentAccount()); }
+
+  var resources = [
+    { r: 'ad_group_ad', cols: 'ad_group_ad.ad.final_urls,ad_group_ad.ad.tracking_url_template,ad_group_ad.ad.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group_ad.status='ENABLED' AND ad_group.status='ENABLED'" },
+    { r: 'asset_group', cols: 'asset_group.final_urls,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND asset_group.status='ENABLED'" },
+    { r: 'keyword_view', cols: 'ad_group_criterion.final_urls,ad_group_criterion.tracking_url_template,ad_group_criterion.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_criterion.status='ENABLED'" },
+    { r: 'customer_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND customer_asset.field_type='SITELINK' AND customer_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+    { r: 'campaign_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND campaign_asset.field_type='SITELINK' AND campaign_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+    { r: 'ad_group_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,ad_group.status,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_asset.field_type='SITELINK' AND ad_group_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+  ];
+
+  var seenAdCmp = {}, seenAcctUrl = {};
+  for (var ai = 0; ai &lt; accts.length; ai++) {
+    if (Date.now() - t0 &gt; MAX_RUNTIME_MS) { timedOut = true; break; }
+    var a = accts[ai], cid = safeCall(function () { return a.getCustomerId(); }, 'unknown'), cname = safeCall(function () { return a.getName(); }, '') || cid;
+    if (isMcc) { try { AdsManagerApp.select(a); } catch (e) { Logger.log('Skip ' + cid + ': ' + e.message); continue; } }
+    var acctTpl = '', acctSfx = '';
+    try {
+      var cRows = AdsApp.search('SELECT customer.auto_tagging_enabled,customer.tracking_url_template,customer.final_url_suffix FROM customer LIMIT 1');
+      if (cRows.hasNext()) {
+        var cObj = cRows.next().customer || {};
+        var autoTag = cObj.autoTaggingEnabled !== undefined ? cObj.autoTaggingEnabled : cObj.auto_tagging_enabled;
+        if (autoTag === false) autoTagOff.push({ accountId: cid, accountName: cname });
+        acctTpl = String(cObj.trackingUrlTemplate || cObj.tracking_url_template || '').trim();
+        acctSfx = String(cObj.finalUrlSuffix || cObj.final_url_suffix || '').trim();
+      }
+    } catch (e) {}
+
+    resources.forEach(function (spec) {
       try {
-        var rows = AdsApp.search('SELECT ' + cols + ' FROM ' + r + " WHERE segments.date DURING LAST_30_DAYS AND campaign.status='ENABLED'" + st);
+        var rows = AdsApp.search('SELECT ' + spec.cols + ' FROM ' + spec.r + ' WHERE segments.date DURING LAST_30_DAYS' + spec.st);
         while (rows.hasNext()) {
           var row = rows.next(), ag = row.adGroup || row.ad_group || {}, cmp = row.campaign || {};
-          var grp = r === 'ad_group_ad' ? (row.adGroupAd || row.ad_group_ad || {}).ad : (row.assetGroup || row.asset_group);
+          var grp = spec.r === 'ad_group_ad' ? (row.adGroupAd || row.ad_group_ad || {}).ad : spec.r === 'asset_group' ? (row.assetGroup || row.asset_group) : spec.r === 'keyword_view' ? (row.adGroupCriterion || row.ad_group_criterion) : (row.asset || {});
           var urls = (grp &amp;&amp; (grp.finalUrls || grp.final_urls)) || [], cost = Number((row.metrics &amp;&amp; (row.metrics.costMicros || row.metrics.cost_micros)) || 0) / 1e6;
-          var tpl = firstNonEmpty(grp &amp;&amp; (grp.trackingUrlTemplate || grp.tracking_url_template), ag.trackingUrlTemplate || ag.tracking_url_template, cmp.trackingUrlTemplate || cmp.tracking_url_template);
-          var sfx = firstNonEmpty(grp &amp;&amp; (grp.finalUrlSuffix || grp.final_url_suffix), ag.finalUrlSuffix || ag.final_url_suffix, cmp.finalUrlSuffix || cmp.final_url_suffix);
+          if (isNaN(cost)) cost = 0;
+          var cmpName = spec.r === 'customer_asset' ? 'Account Sitelink' : String(cmp.name || '').trim();
+          var tpl = firstNonEmpty(grp &amp;&amp; (grp.trackingUrlTemplate || grp.tracking_url_template), ag.trackingUrlTemplate || ag.tracking_url_template, cmp.trackingUrlTemplate || cmp.tracking_url_template, acctTpl);
+          var sfx = firstNonEmpty(grp &amp;&amp; (grp.finalUrlSuffix || grp.final_url_suffix), ag.finalUrlSuffix || ag.final_url_suffix, cmp.finalUrlSuffix || cmp.final_url_suffix, acctSfx);
           urls.forEach(function (u) {
             u = stripFrag(String(u || '').trim());
             if (!/^https?:\/\//i.test(u)) return;
-            if (!map[u]) map[u] = { cost: 0, tplIssue: '' };
-            map[u].cost += cost;
+            var isPrimary = spec.r === 'ad_group_ad' || spec.r === 'asset_group';
+            var ck = cid + '|' + cmpName + '|' + u, ak = cid + '|' + u;
+            var addCost = isPrimary ? cost : (spec.r === 'customer_asset' ? (seenAcctUrl[ak] ? 0 : cost) : (seenAdCmp[ck] ? 0 : cost));
+            if (isPrimary) { seenAdCmp[ck] = true; seenAcctUrl[ak] = true; }
+            if (!map[u]) map[u] = { cost: 0, tplIssues: [], acctCosts: {}, tplAcctCosts: {}, acctNames: {}, cmpCosts: {}, tplCmpCosts: {} };
+            map[u].cost += addCost;
+            map[u].acctCosts[cid] = (map[u].acctCosts[cid] || 0) + addCost;
+            map[u].acctNames[cid] = cname;
+            if (cmpName) {
+              if (!map[u].cmpCosts[cid]) map[u].cmpCosts[cid] = {};
+              map[u].cmpCosts[cid][cmpName] = (map[u].cmpCosts[cid][cmpName] || 0) + addCost;
+            }
             var ti = checkTemplate(u, tpl, sfx);
-            if (ti &amp;&amp; !map[u].tplIssue) map[u].tplIssue = ti;
+            if (ti) {
+              if (map[u].tplIssues.indexOf(ti) === -1) map[u].tplIssues.push(ti);
+              map[u].tplAcctCosts[cid] = (map[u].tplAcctCosts[cid] || 0) + cost;
+              if (cmpName) {
+                if (!map[u].tplCmpCosts[cid]) map[u].tplCmpCosts[cid] = {};
+                map[u].tplCmpCosts[cid][cmpName] = (map[u].tplCmpCosts[cid][cmpName] || 0) + cost;
+              }
+            }
           });
         }
-      } catch (e) { Logger.log('Skip ' + a.getCustomerId() + ' ' + r + ': ' + e.message); }
+      } catch (e) { Logger.log('Skip ' + cid + ' ' + spec.r + ': ' + e.message); }
     });
-  });
+  }
+
   var top = Object.keys(map).sort(function (x, y) { return map[y].cost - map[x].cost; }).slice(0, MAX_URLS);
-  var out = top.map(function (u) {
-    var res = checkHops(u), ti = map[u].tplIssue;
-    if (ti) res.issue = res.issue ? (res.issue === ti ? res.issue : ti + ',' + res.issue) : ti;
-    return res;
-  });
+  var out = [], totalSpend = 0;
+  for (var i = 0; i &lt; top.length; i++) {
+    var u = top[i], m = map[u], spend = Math.round(m.cost * 100) / 100;
+    totalSpend += spend;
+    var res;
+    if (Date.now() - t0 &gt; MAX_RUNTIME_MS) {
+      timedOut = true;
+      res = { url: u, status: 0, hops: 0, finalUrl: u, issue: '', warning: 'UNVERIFIED_TIMEOUT' };
+    } else {
+      res = checkHops(u);
+    }
+    var httpIss = res.issue, useTplOwner = !httpIss &amp;&amp; m.tplIssues.length &gt; 0;
+    var ownerId = topKey(useTplOwner ? m.tplAcctCosts : m.acctCosts, 'unknown');
+    var cmpMap = useTplOwner ? (m.tplCmpCosts[ownerId] || m.cmpCosts[ownerId]) : m.cmpCosts[ownerId];
+    res.accountId = ownerId; res.accountName = m.acctNames[ownerId] || ownerId; res.campaignName = topKey(cmpMap, ''); res.spend30d = spend;
+    var allIss = m.tplIssues.slice();
+    if (httpIss &amp;&amp; allIss.indexOf(httpIss) === -1) allIss.push(httpIss);
+    res.issue = allIss.join(',');
+    out.push(res);
+  }
+
   var bad = out.filter(function (x) { return x.issue; }), unv = out.filter(function (x) { return x.warning; });
-  Logger.log('# AdPageGuard MCC Export (' + out.length + ' URLs, ' + bad.length + ' issue(s), ' + unv.length + ' unverified)\n' + top.join('\n'));
-  if (WEBHOOK_URL) UrlFetchApp.fetch(WEBHOOK_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ version: 1, source: 'google-ads-mcc', urls: out }) });
-  if (EMAIL_TO &amp;&amp; bad.length) MailApp.sendEmail(EMAIL_TO, 'AdPageGuard: ' + bad.length + ' paid URL issue(s)', bad.map(function (x) { return x.issue + ' | HTTP ' + x.status + ' | ' + x.url; }).join('\n') + (unv.length ? '\n\n(' + unv.length + ' WAF/fetch-unverified URL(s) skipped — verify in a real browser.)' : ''));
+  var totalIssues = bad.length + autoTagOff.length;
+  var summaryHdr = '# AdPageGuard MCC Export (' + out.length + ' URLs, $' + Math.round(totalSpend) + '/30d, ' + bad.length + ' URL issue(s), ' + autoTagOff.length + ' auto-tagging off, ' + unv.length + ' unverified' + (timedOut ? ', time-capped' : '') + ')';
+  var blindSpot = 'Note: Google Ads Scripts only test ads config + raw HTTP redirects. They cannot detect JS gclid stripping, missing _gcl_aw/_fbc cookies, empty hidden CRM fields, Consent Mode v2 (G100), booking iframe drops, or WAF-blocked URLs. Paste your top URLs at https://adpageguard.com/#audit for a free 10-URL Chromium check with Proof PNGs.';
+  Logger.log(summaryHdr + (top.length ? '\n' + top.join('\n') : '') + '\n# ' + blindSpot);
+
+  var alertLines = [];
+  autoTagOff.forEach(function (x) { alertLines.push('AUTO_TAGGING_DISABLED | ' + fmtAcct(x.accountName, x.accountId) + ' | Auto-tagging is OFF — Google Ads is not appending ?gclid='); });
+  bad.forEach(function (x) {
+    var redir = x.hops &gt; 0 &amp;&amp; x.finalUrl &amp;&amp; x.finalUrl !== x.url ? ' -&gt; ' + x.finalUrl : '';
+    var ctxLabel = fmtAcct(x.accountName, x.accountId) + (x.campaignName ? ' · ' + x.campaignName : '');
+    alertLines.push('[$' + Math.round(x.spend30d) + '/30d] ' + ctxLabel + ' | ' + x.issue + ' | HTTP ' + x.status + ' | ' + x.url + redir);
+  });
+  var unvLabel = timedOut ? 'WAF/fetch/timeout-unverified' : 'WAF/fetch-unverified';
+  var alertFooter = (unv.length ? '\n\n(' + unv.length + ' ' + unvLabel + ' URL(s) skipped — verify in a real browser.)' : '') + '\n\n' + blindSpot;
+
+  var whUrl = String(WEBHOOK_URL || '').trim(), slUrl = String(SLACK_WEBHOOK_URL || '').trim(), emailTo = String(EMAIL_TO || '').trim();
+  var isSlackMain = /^https:\/\/hooks\.slack(?:-gov)?\.com\//i.test(whUrl);
+  if (whUrl &amp;&amp; !isSlackMain) {
+    try { UrlFetchApp.fetch(whUrl, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ version: 1, source: 'google-ads-mcc', autoTaggingDisabled: autoTagOff, urls: out }) }); }
+    catch (e) { Logger.log('Webhook failed: ' + e.message); }
+  }
+  var slackTarget = slUrl || (isSlackMain ? whUrl : '');
+  if (slackTarget &amp;&amp; totalIssues) {
+    var slackText = '*AdPageGuard MCC Lite: ' + totalIssues + ' paid tracking issue(s) across ' + out.length + ' top URLs*\n' + alertLines.slice(0, 20).join('\n') + (alertLines.length &gt; 20 ? '\n...and ' + (alertLines.length - 20) + ' more' : '') + alertFooter;
+    try { UrlFetchApp.fetch(slackTarget, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ text: slackText }) }); }
+    catch (e) { Logger.log('Slack alert failed: ' + e.message); }
+  }
+  if (emailTo &amp;&amp; totalIssues) {
+    var subj = 'AdPageGuard: ' + (bad.length ? bad.length + ' paid URL issue(s)' : '') + (bad.length &amp;&amp; autoTagOff.length ? ' + ' : '') + (autoTagOff.length ? autoTagOff.length + ' auto-tagging OFF' : '');
+    try { MailApp.sendEmail(emailTo, subj, alertLines.join('\n') + alertFooter); }
+    catch (e) { Logger.log('Email failed: ' + e.message); }
+  }
 }
+
 function checkTemplate(url, tpl, sfx) {
   var u = String(url || ''), t = String(tpl || '').trim(), s = String(sfx || '').trim(), vals = [u, t, s], i;
   for (i = 0; i &lt; vals.length; i++) if (/\{\{|\}\}|%7b%7b|%7d%7d/i.test(vals[i])) return 'DOUBLE_BRACE_MACRO';
   for (i = 0; i &lt; vals.length; i++) if (hasMalformedBraces(vals[i])) return 'MALFORMED_MACRO';
-  if (t &amp;&amp; !/\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/i.test(t)) return 'MISSING_LPURL';
-  if (hasDoubleQ(u)) return 'DOUBLE_QUESTION_MARK';
-  if (s &amp;&amp; (s.charAt(0) === '?' || hasQueryParamQ(s))) return 'DOUBLE_QUESTION_MARK';
-  if (t &amp;&amp; (t.indexOf('??') !== -1 || hasDoubleQ(t.replace(/\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/gi, 'https://lp.example')))) return 'DOUBLE_QUESTION_MARK';
-  var qs = [queryPart(u), queryPart(t), s];
+  if (LPURL_RE.test(u) || LPURL_RE.test(s)) return 'INVALID_VALUETRACK_MACRO';
+  if (t &amp;&amp; !LPURL_RE.test(t)) return 'MISSING_LPURL';
+  for (i = 0; i &lt; vals.length; i++) if (hasInvalidValueTrack(vals[i])) return 'INVALID_VALUETRACK_MACRO';
+  if (expandConditionals(u).some(hasDoubleQ)) return 'DOUBLE_QUESTION_MARK';
+  if (s &amp;&amp; expandConditionals(s).some(function (b) { return b.charAt(0) === '?' || hasQueryParamQ(stripFrag(b)); })) return 'DOUBLE_QUESTION_MARK';
+  if (t &amp;&amp; (t.indexOf('??') !== -1 || expandConditionals(t.replace(/\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/gi, 'https://lp.example')).some(hasDoubleQ))) return 'DOUBLE_QUESTION_MARK';
+  var qs = [queryPart(u), queryPart(t), stripFrag(s)];
   for (i = 0; i &lt; qs.length; i++) if (/(?:^|[?&amp;])utm_(?:source|medium|campaign|term|content)=(?:&amp;|$)/i.test(qs[i])) return 'EMPTY_UTM_PARAM';
   return '';
 }
+function hasInvalidValueTrack(str) {
+  var re = /\{([^{}]+)\}/g, m;
+  while ((m = re.exec(String(str || ''))) !== null) {
+    var tok = m[1], ci = tok.indexOf(':'), key = ci === -1 ? tok : tok.slice(0, ci);
+    if (!key || /\s/.test(key)) return true;
+    if (key.charAt(0) === '_' || key.indexOf('!_') === 0) continue; // custom parameters allow any casing/name
+    if (/[A-Z]/.test(key) || BAD_VT_MACROS.test(key)) return true;
+  }
+  return false;
+}
+function expandConditionals(str) {
+  var s = String(str || '');
+  if (!/\{if(?:mobile|notmobile|search|content):/i.test(s)) return [s];
+  var out = [], ms = [true, false], ss = [true, false];
+  for (var i = 0; i &lt; 2; i++) {
+    for (var j = 0; j &lt; 2; j++) {
+      var m = ms[i], sr = ss[j];
+      out.push(s.replace(/\{(ifmobile|ifnotmobile|ifsearch|ifcontent):([^{}]*)\}/gi, function (_, k, v) {
+        var kl = k.toLowerCase();
+        if (kl === 'ifmobile') return m ? v : '';
+        if (kl === 'ifnotmobile') return m ? '' : v;
+        if (kl === 'ifsearch') return sr ? v : '';
+        return sr ? '' : v;
+      }));
+    }
+  }
+  return out;
+}
+function topKey(costs, fb) {
+  var best = fb, bestCost = -1, ks = Object.keys(costs || {});
+  for (var i = 0; i &lt; ks.length; i++) if (costs[ks[i]] &gt; bestCost) { bestCost = costs[ks[i]]; best = ks[i]; }
+  return best;
+}
+function urlParts(u) {
+  var m = stripFrag(String(u || '')).match(/^https?:\/\/([^/?#]+)(\/[^?#]*)?/i);
+  return m ? { host: m[1].toLowerCase().replace(/^www\./, ''), path: (m[2] || '/').replace(/\/+$/, '') || '/' } : null;
+}
+function isRootPath(p) {
+  var c = p.replace(/\/(?:index\.(?:html?|php|aspx?)|default\.aspx?|home)$/i, '') || '/';
+  return c === '/' || /^\/(?:[a-z]{2}[-_][a-z]{2}|en|fr|de|es|it|nl|pt|ja|jp|ko|kr|zh|cn|hk|tw|sv|se|da|dk|no|fi|pl|us|uk|gb|ca|au|nz|ie|ch|at|be|mx|br|sg|in|eu|intl)$/i.test(c);
+}
+function isHomepageRedirect(raw, fin) {
+  var a = urlParts(raw), b = urlParts(fin);
+  return Boolean(a &amp;&amp; b &amp;&amp; a.host === b.host &amp;&amp; !isRootPath(a.path) &amp;&amp; isRootPath(b.path));
+}
+function fmtAcct(name, id) { return name &amp;&amp; name !== id ? name + ' (' + id + ')' : id; }
+function safeFetchUrl(u) { return String(u || '').replace(/\{/g, '%7B').replace(/\}/g, '%7D').replace(/ /g, '%20'); }
 function firstNonEmpty() {
   for (var i = 0; i &lt; arguments.length; i++) { var v = String(arguments[i] || '').trim(); if (v) return v; }
   return '';
 }
+function safeCall(fn, fb) { try { return fn(); } catch (e) { return fb; } }
 function queryPart(u) { var c = stripFrag(String(u || '')), qi = c.indexOf('?'); return qi === -1 ? '' : c.slice(qi + 1); }
 function hasMalformedBraces(str) {
   if (/\{\s*\}/.test(str)) return true;
@@ -390,34 +539,42 @@ function hasQueryParamQ(q) {
     var p = pairs[i];
     if (p.indexOf('?') === -1) continue;
     var eq = p.indexOf('='), k = eq === -1 ? p : p.slice(0, eq), v = eq === -1 ? '' : p.slice(eq + 1);
-    if (k.indexOf('?') !== -1 || !/^https?:\/\//i.test(v)) return true;
+    if (k.indexOf('?') !== -1 || !/^https?:\/\//i.test(v) || hasDoubleQ(v)) return true;
   }
   return false;
 }
 function hasDoubleQ(url) { var q = queryPart(url); return q ? hasQueryParamQ(q) : false; }
 function checkHops(raw) {
-  var cur = prepareUrl(raw), status = 0;
+  var cur = prepareUrl(raw), status = 0, hops = 0, downgraded = false, retried5xx = false, rawHasMacro = /\{|%7b/i.test(raw);
   for (var h = 0; h &lt; MAX_HOPS; h++) {
     try {
-      var res = UrlFetchApp.fetch(cur, { followRedirects: false, muteHttpExceptions: true, headers: FETCH_HEADERS });
+      var res = UrlFetchApp.fetch(safeFetchUrl(cur), { followRedirects: false, muteHttpExceptions: true, headers: FETCH_HEADERS });
       status = res.getResponseCode();
       var hdrs = res.getHeaders() || {};
       if (status &lt; 300 || status &gt;= 400) {
-        if (isWaf(status, hdrs, status === 503 ? safeText(res) : '')) return { url: raw, status: status, issue: '', warning: 'UNVERIFIED_WAF' };
-        return { url: raw, status: status, issue: status &gt;= 400 ? 'HTTP_' + status : '', warning: '' };
+        if (isWaf(status, hdrs, status === 503 ? safeText(res) : '')) return { url: raw, status: status, hops: hops, finalUrl: cur, issue: downgraded ? 'HTTPS_DOWNGRADE' : '', warning: 'UNVERIFIED_WAF' };
+        if (status &gt;= 500 &amp;&amp; status &lt; 600 &amp;&amp; !retried5xx) {
+          retried5xx = true;
+          if (typeof Utilities !== 'undefined' &amp;&amp; Utilities.sleep) try { Utilities.sleep(1500); } catch (e) {}
+          h--; continue;
+        }
+        var finalIss = status &gt;= 400 ? 'HTTP_' + status : (downgraded ? 'HTTPS_DOWNGRADE' : (hops &gt; 0 &amp;&amp; isHomepageRedirect(raw, cur) ? 'REDIRECT_TO_HOMEPAGE' : ''));
+        return { url: raw, status: status, hops: hops, finalUrl: cur, issue: finalIss, warning: '' };
       }
       var loc = getHdr(hdrs, 'location').trim();
-      if (!loc) return { url: raw, status: status, issue: 'MISSING_LOCATION', warning: '' };
+      if (!loc) return { url: raw, status: status, hops: hops, finalUrl: cur, issue: 'MISSING_LOCATION', warning: '' };
+      hops++;
       var next = stripFrag(resolveLoc(cur, loc)), g = getQ(next, 'gclid'), u = getQ(next, 'utm_source');
-      if (hasDoubleQ(next)) return { url: raw, status: status, issue: 'DOUBLE_QUESTION_MARK', warning: '' };
-      if (/\{\{|\}\}|%7b%7b|%7d%7d/i.test(next) || (cur.indexOf('{') === -1 &amp;&amp; /(?:\{|%7b)[a-z_][a-z0-9_.:-]*(?:\}|%7d)/i.test(next))) return { url: raw, status: status, issue: 'UNEXPANDED_MACRO', warning: '' };
-      if (!g) return { url: raw, status: status, issue: 'STRIPPED_GCLID', warning: '' };
-      if (g !== TEST_GCLID) return { url: raw, status: status, issue: g.toLowerCase() === TEST_GCLID.toLowerCase() ? 'CASE_CORRUPTED_GCLID' : 'MODIFIED_GCLID', warning: '' };
-      if (!u) return { url: raw, status: status, issue: 'STRIPPED_UTM', warning: '' };
+      if (/^https:/i.test(cur) &amp;&amp; /^http:/i.test(next)) downgraded = true;
+      if (hasDoubleQ(next)) return { url: raw, status: status, hops: hops, finalUrl: next, issue: 'DOUBLE_QUESTION_MARK', warning: '' };
+      if (/\{\{|\}\}|%7b%7b|%7d%7d/i.test(next) || (!rawHasMacro &amp;&amp; /(?:\{|%7b)[a-z_][a-z0-9_.:-]*(?:\}|%7d)/i.test(next))) return { url: raw, status: status, hops: hops, finalUrl: next, issue: 'UNEXPANDED_MACRO', warning: '' };
+      if (!g) return { url: raw, status: status, hops: hops, finalUrl: next, issue: 'STRIPPED_GCLID', warning: '' };
+      if (g !== TEST_GCLID) return { url: raw, status: status, hops: hops, finalUrl: next, issue: g.toLowerCase() === TEST_GCLID.toLowerCase() ? 'CASE_CORRUPTED_GCLID' : 'MODIFIED_GCLID', warning: '' };
+      if (!u) return { url: raw, status: status, hops: hops, finalUrl: next, issue: 'STRIPPED_UTM', warning: '' };
       cur = next;
-    } catch (e) { return { url: raw, status: status, issue: '', warning: 'UNVERIFIED_FETCH: ' + e.message }; }
+    } catch (e) { return { url: raw, status: status, hops: hops, finalUrl: cur, issue: downgraded ? 'HTTPS_DOWNGRADE' : '', warning: 'UNVERIFIED_FETCH: ' + e.message }; }
   }
-  return { url: raw, status: status, issue: 'TOO_MANY_REDIRECTS', warning: '' };
+  return { url: raw, status: status, hops: hops, finalUrl: cur, issue: 'TOO_MANY_REDIRECTS', warning: '' };
 }
 function prepareUrl(raw) {
   var clean = stripFrag(raw), qIdx = clean.indexOf('?'), base = qIdx === -1 ? clean : clean.slice(0, qIdx), keep = [], hasUtm = false;
@@ -433,7 +590,7 @@ function prepareUrl(raw) {
   return base + '?' + keep.join('&amp;');
 }
 function isWaf(status, hdrs, body) {
-  if (status === 403 || status === 406 || status === 429 || status === 999) return true;
+  if (status === 403 || status === 406 || status === 429 || status === 451 || status === 999) return true;
   if (status !== 503) return false;
   if (getHdr(hdrs, 'cf-mitigated')) return true;
   var b = String(body || '').slice(0, 16000);
@@ -464,7 +621,8 @@ function resolveLoc(base, loc) {
   var qs = (pth.replace(/[^/]*$/, '') + loc).split('?'), segs = qs[0].split('/'), out = [];
   segs.forEach(function (s) { if (s === '..') { if (out.length &gt; 1) out.pop(); } else if (s !== '.') out.push(s); });
   return org + out.join('/') + (qs.length &gt; 1 ? '?' + qs.slice(1).join('?') : '');
-}</code></pre>
+}
+</code></pre>
           </div>
         </div>
       </div>
