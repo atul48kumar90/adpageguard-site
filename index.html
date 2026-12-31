@@ -285,7 +285,7 @@
             <p class="eyebrow">Free Tool &middot; No Signup</p>
             <h2>Start with our free read-only Google Ads MCC script</h2>
             <p>
-              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search ads, Keywords, Performance Max, and Account/Campaign/Ad-Group Sitelinks, audits account auto-tagging and 4-level ValueTrack templates (<code>{campaignname}</code>/<code>{campaign_id}</code> typos, <code>{{...}}</code>, missing <code>{lpurl}</code>, double-<code>?</code>, empty UTMs), and follows up to 5 redirect hops for 4xx/5xx errors (retrying 5xx blips once), stripped or lowercased <code>gclid</code>/UTMs, HTTPS&rarr;HTTP downgrades, and deleted-page homepage bounces (isolating WAF/geo blocks separately so you don't get fake alerts).
+              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search, Display/Demand Gen, Keyword, Performance Max, and Account/Campaign/Ad-Group Sitelink URLs (desktop &amp; mobile), audits account auto-tagging and 4-level ValueTrack templates (without ever triggering fake clicks on third-party trackers), expands suffixes &amp; query macros cleanly, and follows up to 5 redirect hops for 4xx/5xx errors (retrying 5xx blips once), stripped or lowercased <code>gclid</code>/UTMs, HTTPS&rarr;HTTP downgrades, and deleted-page homepage bounces (isolating WAF/geo blocks separately so you don't get fake alerts).
             </p>
             <ol class="step-list">
               <li>Paste into any single account or MCC (auto-detects both; optional <code>ACCOUNT_IDS</code> allowlist).</li>
@@ -304,12 +304,12 @@
             </div>
             <pre class="code-pre"><code id="mcc-code">/**
  * AdPageGuard MCC Lite — Free Google Ads Script (MCC or Single Account)
- * Read-only GAQL across Search/RSA, Keywords, Performance Max, Account/Campaign/Ad-Group
- * Sitelinks, and Account settings. Checks: disabled auto-tagging, 4-level ValueTrack &amp;
- * template bugs ({campaignname}/{campaign_id}/{campaign} typos, {{...}}, malformed braces,
- * missing {lpurl}, conditional double-?, empty UTMs), HTTP 4xx/5xx (1x 5xx blip retry),
- * multi-hop gclid/UTM stripping, gclid case corruption, HTTPS-&gt;HTTP downgrades, and
- * deleted-page redirects to homepage. WAF/geo blocks (403/406/429/451/CF-503) are UNVERIFIED.
+ * Read-only GAQL across Search/RSA/Display/Demand Gen, Keywords, Performance Max,
+ * Account/Campaign/Ad-Group Sitelinks (desktop + mobile final URLs), and Account settings.
+ * Checks: disabled auto-tagging, 4-level ValueTrack &amp; template hygiene (without ever fetching
+ * third-party click trackers), HTTP 4xx/5xx (1x 5xx blip retry), multi-hop gclid/UTM stripping,
+ * gclid case corruption, HTTPS-&gt;HTTP downgrades, and deleted-page homepage bounces.
+ * WAF/geo blocks (403/406/429/451/CF-503) and dynamic-path macros are logged as UNVERIFIED.
  */
 var EMAIL_TO = '', SLACK_WEBHOOK_URL = '', WEBHOOK_URL = '', ACCOUNT_IDS = [];
 var MAX_URLS = 50, MAX_ACCOUNTS = 50, MAX_HOPS = 5, MAX_RUNTIME_MS = 24 * 60 * 1000;
@@ -319,7 +319,13 @@ var FETCH_HEADERS = {
   'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   'Accept-Language': 'en-US,en;q=0.9',
 };
+var MOBILE_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+};
 var BAD_VT_MACROS = /^(?:campaign|campaignname|campaign_name|campaign_id|adgroup|ad_group|adgroupname|adgroup_name|adgroup_id|ad_group_id|ad_group_name|adset|adset_name|adset_id|ad_name|ad_id|utm_source|utm_medium|utm_campaign|utm_term|utm_content|keyword_id|match_type|site_source_name|placement_name|account_id|account_name|querystring|bidmatchtype|orderitemid)$/;
+var NUM_VT_MACROS = /^(?:campaignid|adgroupid|creative|feeditemid|targetid|loc_physical_ms|loc_interest_ms|assetgroupid|extensionid|adposition|random|merchant_id|store_code)$/i;
 var LPURL_RE = /\{(?:unescaped|escaped)?lpurl(?:\+\d+)?\}/i;
 
 function main() {
@@ -333,12 +339,12 @@ function main() {
   } else { accts.push(AdsApp.currentAccount()); }
 
   var resources = [
-    { r: 'ad_group_ad', cols: 'ad_group_ad.ad.final_urls,ad_group_ad.ad.tracking_url_template,ad_group_ad.ad.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group_ad.status='ENABLED' AND ad_group.status='ENABLED'" },
-    { r: 'asset_group', cols: 'asset_group.final_urls,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND asset_group.status='ENABLED'" },
-    { r: 'keyword_view', cols: 'ad_group_criterion.final_urls,ad_group_criterion.tracking_url_template,ad_group_criterion.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_criterion.status='ENABLED'" },
-    { r: 'customer_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND customer_asset.field_type='SITELINK' AND customer_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
-    { r: 'campaign_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND campaign_asset.field_type='SITELINK' AND campaign_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
-    { r: 'ad_group_asset', cols: 'asset.final_urls,asset.tracking_url_template,asset.final_url_suffix,ad_group.status,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_asset.field_type='SITELINK' AND ad_group_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+    { r: 'ad_group_ad', cols: 'ad_group_ad.ad.final_urls,ad_group_ad.ad.final_mobile_urls,ad_group_ad.ad.tracking_url_template,ad_group_ad.ad.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group_ad.status='ENABLED' AND ad_group.status='ENABLED'" },
+    { r: 'asset_group', cols: 'asset_group.final_urls,asset_group.final_mobile_urls,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND asset_group.status='ENABLED'" },
+    { r: 'keyword_view', cols: 'ad_group_criterion.final_urls,ad_group_criterion.final_mobile_urls,ad_group_criterion.tracking_url_template,ad_group_criterion.final_url_suffix,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.tracking_url_template,campaign.final_url_suffix,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_criterion.status='ENABLED'" },
+    { r: 'customer_asset', cols: 'asset.final_urls,asset.final_mobile_urls,asset.tracking_url_template,asset.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND customer_asset.field_type='SITELINK' AND customer_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+    { r: 'campaign_asset', cols: 'asset.final_urls,asset.final_mobile_urls,asset.tracking_url_template,asset.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND campaign_asset.field_type='SITELINK' AND campaign_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
+    { r: 'ad_group_asset', cols: 'asset.final_urls,asset.final_mobile_urls,asset.tracking_url_template,asset.final_url_suffix,ad_group.status,ad_group.tracking_url_template,ad_group.final_url_suffix,campaign.name,campaign.status,campaign.tracking_url_template,campaign.final_url_suffix,segments.asset_interaction_target.interaction_on_this_asset,metrics.cost_micros', st: " AND campaign.status='ENABLED' AND ad_group.status='ENABLED' AND ad_group_asset.field_type='SITELINK' AND ad_group_asset.status='ENABLED' AND segments.asset_interaction_target.interaction_on_this_asset=TRUE" },
   ];
 
   var seenAdCmp = {}, seenAcctUrl = {};
@@ -364,22 +370,29 @@ function main() {
         while (rows.hasNext()) {
           var row = rows.next(), ag = row.adGroup || row.ad_group || {}, cmp = row.campaign || {};
           var grp = spec.r === 'ad_group_ad' ? (row.adGroupAd || row.ad_group_ad || {}).ad : spec.r === 'asset_group' ? (row.assetGroup || row.asset_group) : spec.r === 'keyword_view' ? (row.adGroupCriterion || row.ad_group_criterion) : (row.asset || {});
-          var urls = (grp &amp;&amp; (grp.finalUrls || grp.final_urls)) || [], cost = Number((row.metrics &amp;&amp; (row.metrics.costMicros || row.metrics.cost_micros)) || 0) / 1e6;
+          var dUrls = (grp &amp;&amp; (grp.finalUrls || grp.final_urls)) || [], mUrls = (grp &amp;&amp; (grp.finalMobileUrls || grp.final_mobile_urls)) || [];
+          var cost = Number((row.metrics &amp;&amp; (row.metrics.costMicros || row.metrics.cost_micros)) || 0) / 1e6;
           if (isNaN(cost)) cost = 0;
           var cmpName = spec.r === 'customer_asset' ? 'Account Sitelink' : String(cmp.name || '').trim();
           var tpl = firstNonEmpty(grp &amp;&amp; (grp.trackingUrlTemplate || grp.tracking_url_template), ag.trackingUrlTemplate || ag.tracking_url_template, cmp.trackingUrlTemplate || cmp.tracking_url_template, acctTpl);
           var sfx = firstNonEmpty(grp &amp;&amp; (grp.finalUrlSuffix || grp.final_url_suffix), ag.finalUrlSuffix || ag.final_url_suffix, cmp.finalUrlSuffix || cmp.final_url_suffix, acctSfx);
-          urls.forEach(function (u) {
-            u = stripFrag(String(u || '').trim());
-            if (!/^https?:\/\//i.test(u)) return;
-            var isPrimary = spec.r === 'ad_group_ad' || spec.r === 'asset_group';
+          var rowSeen = {}, items = [];
+          dUrls.forEach(function (u) { u = stripFrag(String(u || '').trim()); if (/^https?:\/\//i.test(u) &amp;&amp; !rowSeen[u]) { rowSeen[u] = true; items.push({ u: u, mob: false, dup: items.length &gt; 0 }); } });
+          mUrls.forEach(function (u) { u = stripFrag(String(u || '').trim()); if (/^https?:\/\//i.test(u) &amp;&amp; !rowSeen[u]) { rowSeen[u] = true; items.push({ u: u, mob: true, dup: items.length &gt; 0 }); } });
+          items.forEach(function (it) {
+            var u = it.u, isPrimary = spec.r === 'ad_group_ad' || spec.r === 'asset_group';
             var ck = cid + '|' + cmpName + '|' + u, ak = cid + '|' + u;
             var addCost = isPrimary ? cost : (spec.r === 'customer_asset' ? (seenAcctUrl[ak] ? 0 : cost) : (seenAdCmp[ck] ? 0 : cost));
             if (isPrimary) { seenAdCmp[ck] = true; seenAcctUrl[ak] = true; }
-            if (!map[u]) map[u] = { cost: 0, tplIssues: [], acctCosts: {}, tplAcctCosts: {}, acctNames: {}, cmpCosts: {}, tplCmpCosts: {} };
+            if (!map[u]) map[u] = { cost: 0, ownCost: 0, isMobile: it.mob, probeTpl: '', probeSfx: '', probeCost: -1, tplIssues: [], acctCosts: {}, tplAcctCosts: {}, acctNames: {}, cmpCosts: {}, tplCmpCosts: {} };
+            if (!it.mob) map[u].isMobile = false;
             map[u].cost += addCost;
+            if (!it.dup) map[u].ownCost += addCost;
             map[u].acctCosts[cid] = (map[u].acctCosts[cid] || 0) + addCost;
             map[u].acctNames[cid] = cname;
+            if (addCost &gt; map[u].probeCost || (addCost === map[u].probeCost &amp;&amp; !(map[u].probeSfx || map[u].probeTpl) &amp;&amp; (sfx || tpl))) {
+              map[u].probeCost = addCost; map[u].probeTpl = tpl; map[u].probeSfx = sfx;
+            }
             if (cmpName) {
               if (!map[u].cmpCosts[cid]) map[u].cmpCosts[cid] = {};
               map[u].cmpCosts[cid][cmpName] = (map[u].cmpCosts[cid][cmpName] || 0) + addCost;
@@ -403,13 +416,13 @@ function main() {
   var out = [], totalSpend = 0;
   for (var i = 0; i &lt; top.length; i++) {
     var u = top[i], m = map[u], spend = Math.round(m.cost * 100) / 100;
-    totalSpend += spend;
+    totalSpend += Math.round(m.ownCost * 100) / 100;
     var res;
     if (Date.now() - t0 &gt; MAX_RUNTIME_MS) {
       timedOut = true;
       res = { url: u, status: 0, hops: 0, finalUrl: u, issue: '', warning: 'UNVERIFIED_TIMEOUT' };
     } else {
-      res = checkHops(u);
+      res = checkHops(u, m.probeTpl, m.probeSfx, m.isMobile);
     }
     var httpIss = res.issue, useTplOwner = !httpIss &amp;&amp; m.tplIssues.length &gt; 0;
     var ownerId = topKey(useTplOwner ? m.tplAcctCosts : m.acctCosts, 'unknown');
@@ -544,11 +557,54 @@ function hasQueryParamQ(q) {
   return false;
 }
 function hasDoubleQ(url) { var q = queryPart(url); return q ? hasQueryParamQ(q) : false; }
-function checkHops(raw) {
-  var cur = prepareUrl(raw), status = 0, hops = 0, downgraded = false, retried5xx = false, rawHasMacro = /\{|%7b/i.test(raw);
+function pickCond(str, isMobile) {
+  return String(str || '').replace(/\{(ifmobile|ifnotmobile|ifsearch|ifcontent):([^{}]*)\}/gi, function (_, k, v) {
+    var kl = k.toLowerCase();
+    if (kl === 'ifmobile') return isMobile ? v : '';
+    if (kl === 'ifnotmobile') return isMobile ? '' : v;
+    if (kl === 'ifsearch') return v;
+    return '';
+  });
+}
+function buildProbeUrl(raw, tpl, sfx, isMobile) {
+  var u = pickCond(stripFrag(String(raw || '').trim()), isMobile);
+  var t = stripFrag(String(tpl || '').trim());
+  var s = pickCond(stripFrag(String(sfx || '').trim()), isMobile);
+  if (t &amp;&amp; /^\{(?:unescaped)?lpurl\}/i.test(t)) {
+    var rest = pickCond(t.replace(/^\{(?:unescaped)?lpurl\}/i, ''), isMobile);
+    if (rest &amp;&amp; /^[?&amp;]/.test(rest)) {
+      var cleanRest = rest.replace(/^[?&amp;]+/, '');
+      if (cleanRest) u = u + (u.indexOf('?') === -1 ? '?' : '&amp;') + cleanRest;
+    }
+  }
+  if (s) {
+    var cleanS = s.replace(/^[?&amp;]+/, '');
+    if (cleanS) u = u + (u.indexOf('?') === -1 ? '?' : '&amp;') + cleanS;
+  }
+  var qi = u.indexOf('?'), head = qi === -1 ? u : u.slice(0, qi), q = qi === -1 ? '' : u.slice(qi + 1);
+  if (/\{[^{}]+\}/.test(head)) return { url: u, dynamicPath: true };
+  if (q) {
+    q = q.replace(/\{([^{}]+)\}/g, function (full, tok, off, str) {
+      if ((off &gt; 0 &amp;&amp; str.charAt(off - 1) === '{') || (off + full.length &lt; str.length &amp;&amp; str.charAt(off + full.length) === '}') || /\s/.test(tok) || !/^[a-z0-9_!:+.-]+$/i.test(tok)) return full;
+      var kl = tok.toLowerCase();
+      if (kl === 'ignore') return '';
+      if (NUM_VT_MACROS.test(kl)) return '123456';
+      if (kl === 'device') return isMobile ? 'm' : 'c';
+      if (kl === 'matchtype') return 'e';
+      if (kl === 'network') return 'g';
+      return 'apg_vt';
+    });
+  }
+  return { url: q ? head + '?' + q : head, dynamicPath: false };
+}
+function checkHops(raw, tpl, sfx, isMobile) {
+  var built = buildProbeUrl(raw, tpl, sfx, isMobile);
+  if (built.dynamicPath) return { url: raw, status: 0, hops: 0, finalUrl: raw, issue: '', warning: 'UNVERIFIED_DYNAMIC_PATH' };
+  var cur = prepareUrl(built.url), status = 0, hops = 0, downgraded = false, retried5xx = false, rawHasMacro = /\{|%7b/i.test(built.url);
+  var reqHeaders = isMobile ? MOBILE_HEADERS : FETCH_HEADERS;
   for (var h = 0; h &lt; MAX_HOPS; h++) {
     try {
-      var res = UrlFetchApp.fetch(safeFetchUrl(cur), { followRedirects: false, muteHttpExceptions: true, headers: FETCH_HEADERS });
+      var res = UrlFetchApp.fetch(safeFetchUrl(cur), { followRedirects: false, muteHttpExceptions: true, headers: reqHeaders });
       status = res.getResponseCode();
       var hdrs = res.getHeaders() || {};
       if (status &lt; 300 || status &gt;= 400) {
@@ -558,7 +614,7 @@ function checkHops(raw) {
           if (typeof Utilities !== 'undefined' &amp;&amp; Utilities.sleep) try { Utilities.sleep(1500); } catch (e) {}
           h--; continue;
         }
-        var finalIss = status &gt;= 400 ? 'HTTP_' + status : (downgraded ? 'HTTPS_DOWNGRADE' : (hops &gt; 0 &amp;&amp; isHomepageRedirect(raw, cur) ? 'REDIRECT_TO_HOMEPAGE' : ''));
+        var finalIss = status &gt;= 400 ? 'HTTP_' + status : (downgraded ? 'HTTPS_DOWNGRADE' : (hops &gt; 0 &amp;&amp; isHomepageRedirect(built.url, cur) ? 'REDIRECT_TO_HOMEPAGE' : ''));
         return { url: raw, status: status, hops: hops, finalUrl: cur, issue: finalIss, warning: '' };
       }
       var loc = getHdr(hdrs, 'location').trim();
