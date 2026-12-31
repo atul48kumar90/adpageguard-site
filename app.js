@@ -20,7 +20,7 @@
         ['LOC', 'https://acme-saas.example/request-demo/  (query string dropped)'],
         ['CHECK', 'Retry 2/2 reproduced identically · Proof PNG saved'],
       ],
-      impact: 'Every paid click hitting the non-trailing-slash URL drops its gclid, fbclid, and UTMs before GTM or Meta Pixel initialize. Your ad platforms attribute those demos to direct traffic and under-bid your best campaigns.',
+      impact: 'Every paid click hitting the non-trailing-slash URL drops its gclid, fbclid, and UTMs before GTM or Meta Pixel initialize. Your ad platforms attribute those demos to direct traffic and under-bid your best campaigns — forward this Proof PNG straight to the web dev to end the debate.',
     },
     hubspot: {
       sev: 'CRITICAL · CONFIRMED',
@@ -42,7 +42,7 @@
         ['RESP', 'HTTP 404 Form not found · container empty'],
         ['CHECK', 'Retry 2/2 reproduced identically · Proof PNG saved'],
       ],
-      impact: 'The page itself returns HTTP 200 so uptime alerts stay green, while every single paid visitor lands on an empty box where your demo form used to live.',
+      impact: 'The page itself returns HTTP 200 so uptime alerts stay green, while every paid visitor lands on an empty box where your demo form used to live.',
     },
     gclid: {
       sev: 'CRITICAL · CONFIRMED',
@@ -55,8 +55,8 @@
         ['OK', '_gcl_aw cookie set on landing'],
       ],
       paid: [
-        ['""', 'Hidden input GCLID__c stayed empty'],
-        ['0', 'Inline or GTM handlers writing GCLID__c'],
+        ['""', 'Hidden CRM click-ID field stayed blank'],
+        ['0', 'Page or GTM scripts populating GCLID__c'],
         ['DROP', 'Offline conversion upload lacks click ID'],
       ],
       logs: [
@@ -64,7 +64,7 @@
         ['DOM', 'input[name="GCLID__c"].value === ""  (expected Cj0KCQjw...)'],
         ['CHECK', 'Retry 2/2 reproduced identically · 0 submit listeners found'],
       ],
-      impact: 'Forms submit normally and UTMs look fine inside your CRM — so nobody notices that Google Ads offline conversions are missing every single click ID from this page.',
+      impact: 'Forms submit normally and UTMs look fine inside your CRM — so nobody notices that Google Ads offline conversions are missing every click ID from this page until ROAS drops.',
     },
     consent: {
       sev: 'CRITICAL · CONFIRMED',
@@ -77,16 +77,16 @@
         ['EXP', 'Expected gcs=G111 (all granted)'],
       ],
       paid: [
-        ['G100', 'gcs remained G100 after Accept All'],
+        ['G100', 'Consent stayed denied (G100) after Accept All'],
         ['DENY', 'ad_user_data & ad_personalization blocked'],
-        ['-60%', 'Observed conversion signal collapse'],
+        ['LOST', 'Paid conversions stop attributing in Google Ads'],
       ],
       logs: [
         ['PRE', 'collect?tid=AW-444555666&gcs=G100&gcd=13p3p3p3p5l1'],
         ['POST', 'collect?tid=AW-444555666&gcs=G100&gcd=13p3p3p3p5l1 (unchanged!)'],
         ['CHECK', 'Retry 2/2 reproduced post-click · Proof PNG saved'],
       ],
-      impact: 'After a CMP script or GTM sequencing change, consenting visitors stay flagged as denied. Reported conversions plummet and Smart Bidding enters a prolonged under-delivery loop.',
+      impact: 'After a cookie banner or GTM change, consenting visitors stay flagged as denied. Reported conversions plummet and Smart Bidding enters an under-delivery spiral.',
     },
     csp: {
       sev: 'HIGH · CONFIRMED',
@@ -264,20 +264,44 @@
     });
   }
 
-  var previewSampleLink = document.getElementById('preview-sample-link');
-  if (previewSampleLink) {
-    previewSampleLink.addEventListener('click', function () {
-      trackEvent('event/preview-sample-report', 'Preview sample report');
-    });
-  }
-
-  // Prefill plan interest when clicking pricing CTA
-  var planInput = document.getElementById('plan-interest');
-  document.querySelectorAll('[data-prefill-plan]').forEach(function (link) {
+  document.querySelectorAll('[data-track-sample]').forEach(function (link) {
     link.addEventListener('click', function () {
-      if (planInput) planInput.value = link.getAttribute('data-prefill-plan') || 'Free 10-URL Audit';
+      var loc = link.getAttribute('data-track-sample') || 'link';
+      trackEvent('event/preview-sample-report', 'Preview sample report (' + loc + ')');
     });
   });
+
+  // Prefill plan interest when clicking pricing CTA and display visible pill
+  var planInput = document.getElementById('plan-interest');
+  var planBanner = document.getElementById('selected-plan-banner');
+  var planText = document.getElementById('selected-plan-text');
+  var clearPlanBtn = document.getElementById('clear-plan-btn');
+
+  function setPlan(plan) {
+    var chosen = plan || 'Free 10-URL Audit';
+    if (planInput) planInput.value = chosen;
+    if (planBanner && planText) {
+      if (chosen === 'Free 10-URL Audit') {
+        planBanner.hidden = true;
+        planText.textContent = '';
+      } else {
+        planText.textContent = 'Interested in: ' + chosen + ' — starting with your free 10-URL audit';
+        planBanner.hidden = false;
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-prefill-plan]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      setPlan(link.getAttribute('data-prefill-plan'));
+    });
+  });
+
+  if (clearPlanBtn) {
+    clearPlanBtn.addEventListener('click', function () {
+      setPlan('Free 10-URL Audit');
+    });
+  }
 
   // Progressive-enhancement AJAX submit for Web3Forms
   var form = document.getElementById('audit-form');
@@ -312,9 +336,10 @@
             throw new Error((data && data.message) || 'Submission rejected');
           }
           form.reset();
+          setPlan('Free 10-URL Audit');
           trackEvent('event/audit-form-submit', 'Audit form submitted');
           statusEl.className = 'form-status is-ok';
-          statusEl.textContent = 'Received! I will run Chromium on those URLs and email back within 24 hours.';
+          statusEl.textContent = 'Received! I will test those URLs in a real browser and email your report back within 24 hours.';
         })
         .catch(function () {
           statusEl.className = 'form-status is-err';

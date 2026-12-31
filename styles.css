@@ -577,6 +577,28 @@ h2 {
   margin-right: 0.3rem;
 }
 
+.trace-footer-cta {
+  margin: 1rem 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.trace-footer-cta a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1.5px solid var(--line-strong);
+  padding-bottom: 1px;
+  margin-left: 0.25rem;
+  white-space: nowrap;
+  transition: border-color 0.15s ease;
+}
+
+.trace-footer-cta a:hover {
+  border-color: var(--ink);
+}
+
 /* Numbered Editorial Bug List */
 .editorial-grid {
   display: grid;
@@ -706,6 +728,19 @@ h2 {
 
 .mcc-copy > p {
   color: var(--ink-soft);
+}
+
+.mcc-bullets {
+  margin: 0.9rem 0 1.05rem;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.mcc-bullets strong {
+  color: var(--ink);
 }
 
 .step-list {
@@ -1038,6 +1073,41 @@ h2 {
   display: none !important;
 }
 
+.plan-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: #f1f8f6;
+  border: 1px solid rgba(15, 118, 110, 0.28);
+  color: var(--ok);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.95rem;
+}
+
+.plan-pill[hidden] {
+  display: none;
+}
+
+.plan-pill-clear {
+  appearance: none;
+  background: none;
+  border: none;
+  color: var(--ok);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.2rem;
+  opacity: 0.75;
+}
+
+.plan-pill-clear:hover {
+  opacity: 1;
+}
+
 .form-status {
   margin: 0.7rem 0 0;
   font-size: 0.82rem;
@@ -1080,7 +1150,8 @@ h2 {
 
 .footer-links {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
 }
 
 .footer-links a {

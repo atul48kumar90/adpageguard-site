@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AdPageGuard — Paid Landing Page &amp; Attribution Forensics</title>
+  <title>AdPageGuard — Catch Broken Google &amp; Meta Ads Tracking on Live Landing Pages</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121417'/%3E%3Crect x='7' y='9' width='11' height='14' rx='2' fill='%23c81e3a'/%3E%3Crect x='15' y='9' width='10' height='14' rx='2' fill='%230f766e' fill-opacity='0.78'/%3E%3C/svg%3E" />
-  <meta name="description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
+  <meta name="description" content="Catch silent Google &amp; Meta Ads tracking breaks — stripped gclid/fbclid, dead HubSpot forms, blank CRM fields, and stuck Consent Mode v2 — before spend burns." />
   <link rel="canonical" href="https://adpageguard.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AdPageGuard" />
   <meta property="og:url" content="https://adpageguard.com/" />
-  <meta property="og:title" content="AdPageGuard — Paid Landing Page &amp; Attribution Forensics" />
-  <meta property="og:description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium before they burn ad spend." />
+  <meta property="og:title" content="AdPageGuard — Catch Broken Google &amp; Meta Ads Tracking on Live Landing Pages" />
+  <meta property="og:description" content="Catch silent Google &amp; Meta Ads tracking breaks — stripped gclid/fbclid, dead HubSpot forms, blank CRM fields, and stuck Consent Mode v2 — before spend burns." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="AdPageGuard — Paid Landing Page &amp; Attribution Forensics" />
-  <meta name="twitter:description" content="Catch silent Google &amp; Meta Ads click-ID stripping (gclid &amp; fbclid), dead HubSpot v4 forms, blank hidden CRM fields, and stuck Consent Mode v2 banners in real Chromium." />
+  <meta name="twitter:title" content="AdPageGuard — Catch Broken Google &amp; Meta Ads Tracking on Live Landing Pages" />
+  <meta name="twitter:description" content="Catch silent Google &amp; Meta Ads tracking breaks — stripped gclid/fbclid, dead HubSpot forms, blank CRM fields, and stuck Consent Mode v2 — before spend burns." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -28,7 +28,7 @@
         <span class="brand-name">AdPageGuard</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#traces">Live Traces</a>
+        <a href="#traces">Examples</a>
         <a href="#checks">What Breaks</a>
         <a href="#mcc-script">Free MCC Script</a>
         <a href="#pricing">Pricing</a>
@@ -42,23 +42,23 @@
     <section class="hero">
       <div class="container hero-layout">
         <div class="hero-main">
-          <p class="kicker">Paid-click forensics &middot; Real headless Chromium &middot; Zero JS tags to install</p>
-          <h1>Your landing page returns <em class="nowrap">200&nbsp;OK.</em><br />Your paid ads tracking broke three weeks ago.</h1>
+          <p class="kicker">For PPC agencies &amp; paid acquisition teams &middot; Zero tags to install</p>
+          <h1>Your landing page returns <em class="nowrap">200&nbsp;OK.</em><br />Your Google &amp; Meta tracking broke three weeks ago.</h1>
           <p class="hero-sub">
-            Uptime monitors check whether the page loads. AdPageGuard opens your conversion pages in Chromium with real <code>?gclid=</code> and <code>?fbclid=</code> paid clicks, accepts your consent banner, and catches the silent bugs that drain ad spend until someone notices the pipeline dip.
+            Uptime monitors check if a page loads. AdPageGuard tests your ad landing pages in a real browser with <code>?gclid=</code> and <code>?fbclid=</code> clicks, accepts the cookie banner, and sends Proof PNGs you can forward straight to a web developer.
           </p>
           <div class="hero-actions">
-            <a href="#audit" class="btn btn-ink">Get a free 10-URL check</a>
-            <a href="#traces" class="text-link">Inspect 5 real failure modes &rarr;</a>
+            <a href="#audit" class="btn btn-ink">Get a free 10-URL audit</a>
+            <a href="./sample-report.html" class="text-link" target="_blank" rel="noopener noreferrer" data-track-sample="hero">Preview sample report &rarr;</a>
           </div>
           <p class="hero-footnote">Read-only checks on public URLs. No Google or Meta Ads account access needed. Never submits live forms.</p>
         </div>
 
         <aside class="field-card" aria-label="Field audit note">
           <div class="field-label">Live Audit Findings</div>
-          <p class="field-stat">~14%</p>
+          <p class="field-stat">1 in 7</p>
           <p class="field-copy">
-            of 1,000+ live B2B SaaS, DTC, and agency conversion pages we tested returned <strong>HTTP 200</strong> while carrying a silent attribution drop, dead form embed, CSP-blocked ad tag, or load-time fake conversion.
+            (<strong>14%</strong> of 1,000+ live B2B SaaS, DTC, and agency ad landing pages we tested) returned <strong>HTTP 200</strong> while carrying a silent tracking break, dead form embed, blocked ad pixel, or fake conversion firing on load.
           </p>
           <dl class="field-meta">
             <div>
@@ -67,11 +67,11 @@
             </div>
             <div>
               <dt>Evidence</dt>
-              <dd>Diff + Proof PNG</dd>
+              <dd>Side-by-side Proof PNG</dd>
             </div>
             <div>
               <dt>Top culprits</dt>
-              <dd>301 strip &amp; blank CRM</dd>
+              <dd>Redirect strips &amp; blank GCLID</dd>
             </div>
           </dl>
         </aside>
@@ -91,23 +91,23 @@
           <div class="inspector-tabs" role="tablist" aria-label="Failure trace examples">
             <button class="tab-btn is-active" role="tab" aria-selected="true" aria-controls="trace-panel" id="tab-redirect" data-trace="redirect">
               <span class="tab-num">01</span>
-              <span>301 Redirect Strip</span>
+              <span>Redirect Strips GCLID</span>
             </button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="trace-panel" id="tab-hubspot" data-trace="hubspot">
               <span class="tab-num">02</span>
-              <span>HubSpot v4 404</span>
+              <span>Missing HubSpot Form</span>
             </button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="trace-panel" id="tab-gclid" data-trace="gclid">
               <span class="tab-num">03</span>
-              <span>GCLID__c Blank</span>
+              <span>Blank CRM Click ID</span>
             </button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="trace-panel" id="tab-consent" data-trace="consent">
               <span class="tab-num">04</span>
-              <span>Consent Stuck G100</span>
+              <span>Cookie Banner Blocks Ads</span>
             </button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="trace-panel" id="tab-csp" data-trace="csp">
               <span class="tab-num">05</span>
-              <span>CSP &amp; Fake Lead</span>
+              <span>Blocked Tag &amp; Fake Lead</span>
             </button>
           </div>
 
@@ -134,7 +134,7 @@
                 </ul>
               </div>
               <div class="diff-col diff-col-bad">
-                <div class="diff-head">Synthetic Paid Click (<code>?gclid=</code> &amp; <code>?fbclid=</code>)</div>
+                <div class="diff-head">Test Ad Click (<code>?gclid=</code> &amp; <code>?fbclid=</code>)</div>
                 <ul class="diff-list" id="trace-paid">
                   <li><span class="pill-err">301</span> Trailing-slash redirect stripped query string</li>
                   <li><span class="pill-err">MISS</span> <code>_gcl_aw</code> &amp; <code>_fbc</code> cookies never written</li>
@@ -151,10 +151,14 @@
 
             <div class="trace-impact">
               <strong>Why this hurts spend:</strong>
-              <span id="trace-impact">Every paid click hitting the non-trailing-slash URL drops its gclid, fbclid, and UTMs before GTM or Meta Pixel initialize. Your ad platforms attribute those demos to direct traffic and under-bid your best campaigns.</span>
+              <span id="trace-impact">Every paid click hitting the non-trailing-slash URL drops its gclid, fbclid, and UTMs before GTM or Meta Pixel initialize. Your ad platforms attribute those demos to direct traffic and under-bid your best campaigns — forward this Proof PNG straight to the web dev to end the debate.</span>
             </div>
           </div>
         </div>
+        <p class="trace-footer-cta">
+          Want to see the full client deliverable with side-by-side Proof PNGs &amp; copy-paste dev fix snippets?
+          <a href="./sample-report.html" target="_blank" rel="noopener noreferrer" data-track-sample="traces">Open the sample audit report &rarr;</a>
+        </p>
       </div>
     </section>
 
@@ -164,13 +168,13 @@
         <div class="editorial-grid">
           <div class="editorial-lead">
             <p class="eyebrow">What AdPageGuard Checks</p>
-            <h2>Six failure modes that survive deploys, redesigns, and QA checklists</h2>
+            <h2>Six silent tracking bugs that slip past every website update</h2>
             <p>
-              None of these trigger a 500 error in Sentry or a down-alert in Pingdom. A web dev pushes a Cloudflare rule, tweaks a CSP header, or swaps a HubSpot form ID — and Smart Bidding quietly degrades until next month's board deck.
+              None of these trigger a Google Ads disapproval or an uptime alert. A client's web developer pushes a redirect rule, updates a cookie banner, or swaps a HubSpot form on Friday — and Smart Bidding quietly bleeds budget until the client asks why leads vanished.
             </p>
             <div class="honesty-box">
               <div class="honesty-title">Built with false-positive guardrails</div>
-              <p>We only flag missing <code>_gcl_aw</code> (or Meta <code>_fbc</code>) when an active <code>AW-*</code> or Meta Pixel tag is present, ignore benign submit-time JS handlers we can verify, and require 2&times; Chromium confirmation before sending a single alert.</p>
+              <p>We only alert when an active Google Ads or Meta tag is actually installed, skip form scripts that populate safely on submit, and confirm every break twice in a real headless Chromium browser before notifying you.</p>
             </div>
           </div>
 
@@ -186,28 +190,28 @@
               <span class="bug-num">02</span>
               <div>
                 <h3>Broken lead forms &amp; dead tag containers on live 200 OK pages</h3>
-                <p>Spots dead HubSpot v4 form embeds returning <code>404</code> (leaving an empty box where the demo form should render) and deleted or broken <code>GTM-*</code> containers that silently kill downstream conversion tags.</p>
+                <p>Spots broken HubSpot form embeds returning <code>404</code> (leaving an empty box where the demo form should render) and deleted or broken <code>GTM-*</code> containers that silently kill downstream conversion tags.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">03</span>
               <div>
                 <h3>Leads entering your CRM with blank or corrupted ad click IDs</h3>
-                <p>Inspects visible HubSpot, Marketo, Pardot, CF7, and &ldquo;Book a Demo&rdquo; modal forms (including cross-origin iframes and <code>0-1/</code> v4 prefixes) for blank <code>GCLID__c</code> or <code>utm_*</code> fields — plus scripts or redirects that lowercase case-sensitive <code>gclid</code>, <code>fbclid</code>, or <code>ttclid</code> values.</p>
+                <p>Inspects visible HubSpot, Marketo, Pardot, CF7, and &ldquo;Book a Demo&rdquo; modal forms (including embedded cross-origin iframes) for blank <code>GCLID__c</code> or <code>utm_*</code> fields — plus scripts or redirects that lowercase case-sensitive <code>gclid</code>, <code>fbclid</code>, or <code>ttclid</code> values.</p>
               </div>
             </li>
             <li>
               <span class="bug-num">04</span>
               <div>
                 <h3>Cookie banners keeping Google Ads tracking blocked after &ldquo;Accept All&rdquo;</h3>
-                <p>Clicks Cookiebot, OneTrust, Complianz, and HubSpot banners to verify Consent Mode v2 (<code>gcs</code>/<code>gcd</code>) actually transitions out of <code>G100</code>. <em>(EU/UK geo-routing available on request for strict EEA banners.)</em></p>
+                <p>Clicks Cookiebot, OneTrust, Complianz, and HubSpot banners to verify Consent Mode v2 actually switches from denied to granted (<code>G100</code> &rarr; <code>G111</code>). <em>(EU/UK geo-routing available on request for strict EEA banners.)</em></p>
               </div>
             </li>
             <li>
               <span class="bug-num">05</span>
               <div>
                 <h3>Ad pixels &amp; server-side tracking silently blocked from firing</h3>
-                <p>Flags strict security headers blocking <code>googleadservices.com</code>, Meta <code>fbevents.js</code>, LinkedIn, or TikTok pixels with no fallback — plus outages or TLS failures on first-party sGTM and Meta CAPI gateways.</p>
+                <p>Flags strict security headers blocking <code>googleadservices.com</code>, Meta <code>fbevents.js</code>, LinkedIn, or TikTok pixels with no fallback — plus outages or TLS failures on first-party server-side GTM (sGTM) and Meta CAPI gateways.</p>
               </div>
             </li>
             <li>
@@ -260,13 +264,19 @@
                 <td class="td-apg">Yes</td>
               </tr>
               <tr>
-                <td>HubSpot v4 404 embed &amp; empty hidden CRM fields</td>
+                <td>Broken HubSpot form embed &amp; empty hidden CRM click-ID fields</td>
                 <td>No</td>
                 <td>No</td>
                 <td class="td-apg">Yes</td>
               </tr>
               <tr>
-                <td>Consent Mode v2 stuck <code>G100</code>, CSP blocks &amp; fake <code>generate_lead</code> / Meta <code>Lead</code></td>
+                <td>Consent Mode v2 stuck denied, blocked ad pixels &amp; fake conversions on load</td>
+                <td>No</td>
+                <td>No</td>
+                <td class="td-apg">Yes</td>
+              </tr>
+              <tr>
+                <td>Forwardable side-by-side Proof PNG + copy-paste dev fix snippet</td>
                 <td>No</td>
                 <td>No</td>
                 <td class="td-apg">Yes</td>
@@ -285,15 +295,20 @@
             <p class="eyebrow">Free Tool &middot; No Signup</p>
             <h2>Start with our free read-only Google Ads MCC script</h2>
             <p>
-              Don't want to talk to anyone yet? Paste this script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>. It pulls your top-spend Search, Display/Demand Gen, Keyword, Performance Max, and Account/Campaign/Ad-Group Sitelink URLs (desktop &amp; mobile), audits account auto-tagging and 4-level ValueTrack templates (without ever triggering fake clicks on third-party trackers), expands suffixes &amp; query macros cleanly, and follows up to 5 redirect hops for 4xx/5xx errors (retrying 5xx blips once), stripped or lowercased <code>gclid</code>/UTMs, HTTPS&rarr;HTTP downgrades, and deleted-page homepage bounces (isolating WAF/geo blocks separately so you don't get fake alerts).
+              Not ready to send URLs yet? Paste our free read-only script into Google Ads &rarr; <strong>Tools &rarr; Bulk actions &rarr; Scripts</strong>:
             </p>
+            <ul class="mcc-bullets">
+              <li><strong>Account &amp; ValueTrack hygiene:</strong> Flags disabled auto-tagging, broken macros, missing <code>{lpurl}</code>, double-<code>?</code>, and empty UTMs across Search, Display/Demand Gen, Keywords, PMax, and Sitelinks (desktop &amp; mobile) &mdash; <em>never clicks third-party trackers</em>.</li>
+              <li><strong>Multi-hop redirect checks:</strong> Catches 404/5xx errors (1&times; blip retry), stripped or lowercased <code>gclid</code>/UTMs, HTTPS downgrades, and deleted-page homepage bounces &mdash; <em>isolating Cloudflare/WAF 403s separately</em>.</li>
+              <li><strong>Zero-Sheet alerts:</strong> Auto-detects Single Account or MCC with spend-ranked Email or Slack alerts + campaign names.</li>
+            </ul>
             <ol class="step-list">
-              <li>Paste into any single account or MCC (auto-detects both; optional <code>ACCOUNT_IDS</code> allowlist).</li>
-              <li>Click <strong>Authorize &rarr; Preview</strong> — strictly read-only GAQL queries with a 24-min safety cap.</li>
-              <li>Schedule daily and optionally add <code>EMAIL_TO</code> or <code>SLACK_WEBHOOK_URL</code> for spend-ranked campaign alerts.</li>
+              <li>Paste into any single account or MCC (optional <code>ACCOUNT_IDS</code> allowlist).</li>
+              <li>Click <strong>Authorize &rarr; Preview</strong> &mdash; strictly read-only GAQL with a 24-min safety cap.</li>
+              <li>Schedule daily and add <code>EMAIL_TO</code> or <code>SLACK_WEBHOOK_URL</code>.</li>
             </ol>
             <p class="mcc-note">
-              Want full Chromium checks (<code>_gcl_aw</code>, hidden CRM fields, CSP blocks, Consent Mode v2, Proof PNGs) on that same URL list? Send it over in the audit form below.
+              Want full real-browser checks (<code>_gcl_aw</code>, hidden CRM fields, blocked pixels, Consent Mode v2, Proof PNGs) on that same URL list? Drop it in the audit form below.
             </p>
           </div>
 
@@ -694,7 +709,7 @@ function resolveLoc(base, loc) {
             Read enough threads in <code>r/PPC</code> and <code>r/GoogleAds</code> and you notice the same story every week: spend stays flat, conversions fall off a cliff, someone blames the auction for 14 days — and it turns out a CDN rule started stripping <code>gclid</code> or <code>fbclid</code>, a CMP update locked Consent Mode at <code>G100</code>, or a new HubSpot v4 embed broke the hidden field selector.
           </p>
           <p>
-            I'm Atul — an engineer building AdPageGuard to catch silent paid-attribution failures automatically with a real browser and a Proof PNG you can hand straight to any web developer. Early stage, no VC fluff, no fake logo bar — I'd rather earn trust by running a real audit on your own pages first.
+            I'm Atul — an engineer building AdPageGuard to catch silent paid-attribution failures automatically with a real browser and a Proof PNG you can hand straight to any web developer. Independent and bootstrapped — no VC fluff, no fake logo bar. I'd rather earn trust by running a real audit on your own pages first.
           </p>
           <p class="sig">&mdash; Atul &middot; <button type="button" class="inline-copy" id="copy-email-inline">atul@adpageguard.com</button></p>
         </div>
@@ -705,7 +720,7 @@ function resolveLoc(base, loc) {
             <li><span>&times;</span> Never modifies your Google or Meta Ads bids, budgets, or campaigns.</li>
             <li><span>&times;</span> Never submits fake test leads into HubSpot, Marketo, or Salesforce.</li>
             <li><span>&times;</span> Never asks you to install another JS pixel or GTM snippet.</li>
-            <li><span>&times;</span> Never spams you on flaky single-run blips — every alert retries twice in Chromium.</li>
+            <li><span>&times;</span> Never spams you on flaky single-run blips — every alert verifies twice in a real browser.</li>
             <li><span>&times;</span> Not a replacement for GA4, server-side GTM, or your CRM — it watches whether they actually stay alive.</li>
           </ul>
         </aside>
@@ -718,7 +733,7 @@ function resolveLoc(base, loc) {
         <div class="section-intro">
           <p class="eyebrow">Founding Pricing</p>
           <h2>Simple flat pricing — pay only after the free audit proves value</h2>
-          <p>Cancel anytime. Prices locked for early founding teams.</p>
+          <p>One broken landing page burns more ad spend in a weekend than a year of monitoring. Cancel anytime — founding rates locked in.</p>
         </div>
 
         <div class="pricing-row">
@@ -730,27 +745,27 @@ function resolveLoc(base, loc) {
             <div class="price-num">$299<small> one-time</small></div>
             <p class="price-blurb">One full attribution check before you commit to monthly monitoring.</p>
             <ul>
-              <li>Up to 50 paid landing page URLs</li>
-              <li>Full headless Chromium audit (2&times; verified)</li>
+              <li>Up to 50 ad landing page URLs</li>
+              <li>Real-browser audit (2&times; verified)</li>
               <li>Single-file HTML/PDF report with Proof PNGs</li>
               <li>Copy-paste dev fix snippets + re-check after fixes</li>
             </ul>
-            <p class="price-sample"><a href="./sample-report.html" id="preview-sample-link" target="_blank" rel="noopener noreferrer">Preview sample report (synthetic data) &rarr;</a></p>
+            <p class="price-sample"><a href="./sample-report.html" id="preview-sample-link" target="_blank" rel="noopener noreferrer" data-track-sample="pricing">Preview sample audit report &rarr;</a></p>
             <a href="#audit" class="btn btn-outline btn-block" data-prefill-plan="Deep Audit ($299 one-time)">Request one-time audit</a>
           </article>
 
           <article class="price-card">
             <div class="price-top">
               <h3>Starter</h3>
-              <span class="price-tag">In-House SaaS</span>
+              <span class="price-tag">In-House Teams</span>
             </div>
             <div class="price-num">$79<small>/mo</small></div>
             <p class="price-blurb">For growth and RevOps teams protecting core demo, trial, and paid landing pages.</p>
             <ul>
               <li>Up to 25 conversion URLs</li>
-              <li>Daily headless Chromium checks</li>
-              <li>2&times; confirmation retry before any alert</li>
+              <li>Daily real-browser checks (2&times; retry before alert)</li>
               <li>Diff-only Slack + email alerts with Proof PNGs</li>
+              <li>Copy-paste dev fix snippets included</li>
               <li>Weekly Friday &ldquo;All Clear&rdquo; summary so you know checks ran</li>
             </ul>
             <a href="#audit" class="btn btn-outline btn-block" data-prefill-plan="Starter ($79/mo)">Start with free 10-URL audit</a>
@@ -759,15 +774,15 @@ function resolveLoc(base, loc) {
           <article class="price-card price-card-accent">
             <div class="price-top">
               <h3>Agency MCC</h3>
-              <span class="price-tag price-tag-solid">Most Useful for PPC</span>
+              <span class="price-tag price-tag-solid">Best for Agencies</span>
             </div>
             <div class="price-num">$199<small>/mo</small></div>
             <p class="price-blurb">For performance agencies watching landing pages across client Google &amp; Meta Ads accounts.</p>
             <ul>
               <li>Up to 150 conversion URLs across clients</li>
               <li>Google Ads MCC script sync + Meta Ads URL lists</li>
-              <li>White-label client HTML/PDF reports (your logo &amp; color)</li>
-              <li>Slack alerts grouped per client account</li>
+              <li>White-label client HTML/PDF reports + dev fix snippets</li>
+              <li>Slack alerts grouped per client account with Proof PNGs</li>
               <li>Weekly Friday &ldquo;All Clear&rdquo; digest across all client accounts</li>
             </ul>
             <a href="#audit" class="btn btn-ink btn-block" data-prefill-plan="Agency MCC ($199/mo)">Start with free 10-URL audit</a>
@@ -780,12 +795,12 @@ function resolveLoc(base, loc) {
     <section id="audit" class="section section-audit">
       <div class="container audit-grid">
         <div class="audit-copy">
-          <p class="eyebrow">Free 10-URL Forensic Check</p>
-          <h2>Send up to 10 paid URLs. Get real Proof PNGs back — $0.</h2>
+          <p class="eyebrow">Free 10-URL Audit</p>
+          <h2>Send up to 10 ad landing pages. Get Proof PNGs back — $0.</h2>
           <p>
-            No demo call required. Drop your email and the landing pages you send Google or Meta Ads traffic to. I'll run them through headless Chromium with synthetic <code>?gclid=</code> and <code>?fbclid=</code> clicks and email you back whatever breaks (or tell you cleanly if all 10 pass).
+            No demo call required. Drop your email and the landing pages you send Google or Meta Ads traffic to. I'll test them in a real browser with <code>?gclid=</code> and <code>?fbclid=</code> clicks and email back a clean report with Proof PNGs for anything broken (or confirm cleanly if all 10 pass).
           </p>
-          <p>Running LinkedIn, Bing, or TikTok Ads too? Mention it with your URLs — every audit already checks Google Ads (<code>gclid</code>/<code>_gcl_aw</code>) and Meta Pixel (<code>fbclid</code>/<code>_fbc</code>, duplicate/premature <code>Lead</code> &amp; <code>Purchase</code>), and can also test <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
+          <p>Google Ads &amp; Meta Ads are checked automatically. Mention LinkedIn, Microsoft, or TikTok Ads with your URLs to include <code>li_fat_id</code>, <code>msclkid</code>, or <code>ttclid</code>.</p>
           <div class="audit-alt">
             <span>Prefer email directly?</span>
             <div class="audit-alt-btns">
@@ -802,15 +817,20 @@ function resolveLoc(base, loc) {
           <input type="hidden" name="plan_interest" id="plan-interest" value="Free 10-URL Audit" />
           <input type="checkbox" name="botcheck" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true" />
 
+          <div class="plan-pill" id="selected-plan-banner" hidden>
+            <span id="selected-plan-text"></span>
+            <button type="button" class="plan-pill-clear" id="clear-plan-btn" aria-label="Reset plan selection">&times;</button>
+          </div>
+
           <label for="audit-email">Your work email</label>
           <input id="audit-email" name="email" type="email" required placeholder="you@company.com" autocomplete="email" />
 
-          <label for="audit-urls">1–10 paid landing page URLs <span class="label-hint">(one per line)</span></label>
+          <label for="audit-urls">1–10 ad landing page URLs <span class="label-hint">(one per line)</span></label>
           <textarea id="audit-urls" name="urls" rows="5" required placeholder="https://yourcompany.com/request-demo&#10;https://yourcompany.com/pricing"></textarea>
 
-          <button type="submit" class="btn btn-ink btn-block" id="audit-submit">Send for free Chromium check</button>
+          <button type="submit" class="btn btn-ink btn-block" id="audit-submit">Get my free 10-URL audit</button>
           <p class="form-status" id="form-status" role="status" aria-live="polite">
-            Usually replied to within 24 hours. Zero spam, no sales sequence.
+            Personal reply within 24 hours. Your URLs &amp; results stay 100% private &mdash; zero spam, no sales calls.
           </p>
         </form>
       </div>
@@ -824,10 +844,11 @@ function resolveLoc(base, loc) {
         <span><strong>AdPageGuard</strong> &middot; Built by Atul</span>
       </div>
       <div class="footer-links">
-        <a href="#traces">Traces</a>
+        <a href="#traces">Examples</a>
+        <a href="./sample-report.html" target="_blank" rel="noopener noreferrer" data-track-sample="footer">Sample Report</a>
         <a href="#mcc-script">MCC Script</a>
         <a href="#pricing">Pricing</a>
-        <a href="#audit">Free Audit</a>
+        <a href="mailto:atul@adpageguard.com">atul@adpageguard.com</a>
       </div>
     </div>
   </footer>
