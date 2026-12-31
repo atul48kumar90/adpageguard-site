@@ -314,7 +314,7 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'Sending...';
       statusEl.className = 'form-status';
-      statusEl.textContent = 'Submitting your URLs...';
+      statusEl.textContent = 'Submitting your request...';
 
       var payload = new FormData(form);
       var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -339,7 +339,7 @@
           setPlan('Free 10-URL Audit');
           trackEvent('event/audit-form-submit', 'Audit form submitted');
           statusEl.className = 'form-status is-ok';
-          statusEl.textContent = 'Received! I will test those URLs in a real browser and email your report back within 24 hours.';
+          statusEl.textContent = 'Received! I will test your pages in a real browser and email your report back within 24 hours.';
         })
         .catch(function () {
           statusEl.className = 'form-status is-err';

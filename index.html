@@ -58,7 +58,7 @@
           <div class="field-label">Live Audit Findings</div>
           <p class="field-stat">1 in 7</p>
           <p class="field-copy">
-            (<strong>14%</strong> of 1,000+ live B2B SaaS, DTC, and agency ad landing pages we tested) returned <strong>HTTP 200</strong> while carrying a silent tracking break, dead form embed, blocked ad pixel, or fake conversion firing on load.
+            (<strong>14%</strong> of 1,000+ live B2B SaaS, DTC, and agency ad landing pages we tested) returned <strong>HTTP 200</strong> while carrying a silent tracking break, dead form embed, blocked or duplicate ad pixel, or fake conversion firing on load.
           </p>
           <dl class="field-meta">
             <div>
@@ -804,7 +804,7 @@ function resolveLoc(base, loc) {
           <div class="audit-alt">
             <span>Prefer email directly?</span>
             <div class="audit-alt-btns">
-              <a id="open-gmail-btn" class="btn btn-sm btn-outline" target="_blank" rel="noopener noreferrer" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=atul@adpageguard.com&amp;su=AdPageGuard%20Free%2010-URL%20Audit&amp;body=Hi%20Atul%2C%0A%0APlease%20run%20a%20free%2010-URL%20attribution%20audit%20on%3A%0A-%20https%3A%2F%2F%0A">Open in Gmail Web</a>
+              <a id="open-gmail-btn" class="btn btn-sm btn-outline" target="_blank" rel="noopener noreferrer" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=atul@adpageguard.com&amp;su=AdPageGuard%20Free%2010-URL%20Audit&amp;body=Hi%20Atul%2C%0A%0APlease%20run%20a%20free%2010-URL%20attribution%20audit%20on%20(URLs%20or%20just%20a%20domain)%3A%0A-%20">Open in Gmail Web</a>
               <button type="button" class="btn btn-sm btn-outline" id="copy-email-btn">Copy email</button>
             </div>
           </div>
@@ -825,8 +825,8 @@ function resolveLoc(base, loc) {
           <label for="audit-email">Your work email</label>
           <input id="audit-email" name="email" type="email" required placeholder="you@company.com" autocomplete="email" />
 
-          <label for="audit-urls">1–10 ad landing page URLs <span class="label-hint">(one per line)</span></label>
-          <textarea id="audit-urls" name="urls" rows="5" required placeholder="https://yourcompany.com/request-demo&#10;https://yourcompany.com/pricing"></textarea>
+          <label for="audit-urls">1–10 ad landing page URLs <span class="label-hint">(or just 1 domain &mdash; I'll check key ad &amp; conversion pages)</span></label>
+          <textarea id="audit-urls" name="urls" rows="5" required placeholder="https://yourcompany.com/request-demo&#10;https://yourcompany.com/pricing&#10;(On mobile? Just paste clientdomain.com)"></textarea>
 
           <button type="submit" class="btn btn-ink btn-block" id="audit-submit">Get my free 10-URL audit</button>
           <p class="form-status" id="form-status" role="status" aria-live="polite">
